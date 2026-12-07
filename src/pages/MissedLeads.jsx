@@ -1,4 +1,5 @@
 // pages/MissedLeadsPage.jsx (Bug-Free Version)
+import SolarLoader from "../components/SolarLoader";
 import React, {
   useState,
   useEffect,
@@ -152,6 +153,7 @@ import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
 import { useNavigate } from "react-router-dom";
+import { getCachedEntry, setCachedEntry } from "../utils/clientCache";
 
 // ========== CONSTANTS & CONFIGURATION ==========
 const PRIMARY_COLOR = "#0f1f3d";
@@ -1395,11 +1397,12 @@ export default function MissedLeadsPage() {
   const userRole = getUserRole();
 
   // State Management
+  const initialMissedCached = getCachedEntry("missed:list:p=Today")?.data || null;
   const [period, setPeriod] = useState("Today");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialMissedCached);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
-  const [missedLeads, setMissedLeads] = useState([]);
+  const [missedLeads, setMissedLeads] = useState(() => initialMissedCached?.leads || []);
 
   // Filter States
   const [searchQuery, setSearchQuery] = useState("");
@@ -1448,7 +1451,7 @@ export default function MissedLeadsPage() {
   const containerRef = useRef(null);
 
   // Summary stats
-  const [summaryStats, setSummaryStats] = useState({
+  const [summaryStats, setSummaryStats] = useState(() => initialMissedCached?.summaryStats || {
     total: 0,
     highPriority: 0,
     mediumPriority: 0,
@@ -1467,9 +1470,20 @@ export default function MissedLeadsPage() {
   }, []);
 
   // Fetch missed leads
-  const fetchMissedLeads = useCallback(async () => {
+  const fetchMissedLeads = useCallback(async (forceArg = false) => {
+    const force = forceArg === true;
+    const missedCacheKey = `missed:list:p=${period}`;
+    const cached = getCachedEntry(missedCacheKey);
+    if (cached && !force) {
+      setMissedLeads(cached.data?.leads || []);
+      if (cached.data?.summaryStats) setSummaryStats(cached.data.summaryStats);
+      setError(null);
+      setLoading(false);
+      if (!cached.isStale) return;
+    }
+
     try {
-      setLoading(true);
+      if (!cached || force) setLoading(true);
       setError(null);
 
       const params = new URLSearchParams();
@@ -1492,14 +1506,38 @@ export default function MissedLeadsPage() {
 
       if (response?.success) {
         const leads = response.result.missedLeads || [];
+        const high = leads.filter((lead) => (lead.daysInactive || 0) >= 30).length;
+        const medium = leads.filter(
+          (lead) => (lead.daysInactive || 0) >= 15 && (lead.daysInactive || 0) < 30,
+        ).length;
+        const low = leads.filter((lead) => (lead.daysInactive || 0) < 15).length;
+        const avgDays =
+          leads.length > 0
+            ? Math.round(
+                leads.reduce((sum, lead) => sum + (lead.daysInactive || 0), 0) /
+                  leads.length,
+              )
+            : 0;
+        const reopenable = leads.filter((lead) => lead.canReopen !== false).length;
+        const nextStats = {
+          total: leads.length,
+          highPriority: high,
+          mediumPriority: medium,
+          lowPriority: low,
+          avgInactiveDays: avgDays,
+          reopenable,
+        };
         setMissedLeads(leads);
-        calculateSummaryStats(leads);
+        setSummaryStats(nextStats);
+        setCachedEntry(missedCacheKey, { leads, summaryStats: nextStats });
       } else {
         throw new Error(response?.message || "Failed to fetch missed leads");
       }
     } catch (err) {
       console.error("Error fetching missed leads:", err);
-      setError(err.message || "Failed to load missed leads. Please try again.");
+      if (!cached) {
+        setError(err.message || "Failed to load missed leads. Please try again.");
+      }
     } finally {
       setLoading(false);
     }
@@ -1932,7 +1970,7 @@ export default function MissedLeadsPage() {
 
   // Loading state
   if (loading && missedLeads.length === 0) {
-    return <LoadingSkeleton />;
+    return <SolarLoader variant="page" />;
   }
 
   return (
@@ -2571,7 +2609,7 @@ export default function MissedLeadsPage() {
               <Button
                 variant="contained"
                 startIcon={<Refresh />}
-                onClick={fetchMissedLeads}
+                onClick={() => fetchMissedLeads(true)}
                 disabled={loading}
                 size={isMobile ? "small" : "medium"}
                 sx={{

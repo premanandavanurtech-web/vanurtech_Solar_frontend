@@ -6,6 +6,8 @@ import React, {
   useCallback,
 } from "react";
 import { buildApiUrl } from "../utils/apiConfig";
+import { clearSuperAdminBackup, getSuperAdminBackup } from "../utils/superAdminSession";
+import { clearClientCache, invalidateCacheForEndpoint } from "../utils/clientCache";
 
 const AuthContext = createContext({});
 
@@ -75,6 +77,18 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const initAuth = () => {
       try {
+        if (typeof window !== "undefined" && window.location.pathname.startsWith("/super-admin")) {
+          const backup = getSuperAdminBackup();
+          if (backup?.token && backup?.user) {
+            localStorage.setItem("token", backup.token);
+            if (backup.refreshToken) {
+              localStorage.setItem("refreshToken", backup.refreshToken);
+            }
+            localStorage.setItem("user", JSON.stringify(backup.user));
+            clearSuperAdminBackup();
+          }
+        }
+
         const token = localStorage.getItem("token");
         const savedUser = localStorage.getItem("user");
 
@@ -103,21 +117,56 @@ export const AuthProvider = ({ children }) => {
 
   const fetchAPI = useCallback(async (endpoint, options = {}) => {
     const token = localStorage.getItem("token");
+    const { timeoutMs, signal: externalSignal, ...fetchOptions } = options;
+    const effectiveTimeoutMs =
+      timeoutMs ?? (fetchOptions.body instanceof FormData ? 30000 : 15000);
+    const controller =
+      !externalSignal && effectiveTimeoutMs > 0 ? new AbortController() : null;
+    const timeoutId = controller
+      ? setTimeout(() => controller.abort(), effectiveTimeoutMs)
+      : null;
 
     const config = {
-      ...options,
+      ...fetchOptions,
+      ...(controller ? { signal: controller.signal } : {}),
+      ...(externalSignal ? { signal: externalSignal } : {}),
       headers: {
-        ...(options.body instanceof FormData
+        ...(fetchOptions.body instanceof FormData
           ? {}
           : { "Content-Type": "application/json" }),
         ...(token && { Authorization: `Bearer ${token}` }),
-        ...options.headers,
+        ...fetchOptions.headers,
       },
     };
 
     try {
-      const response = await fetch(buildApiUrl(endpoint), config);
-      const data = await response.json();
+      let response;
+      try {
+        response = await fetch(buildApiUrl(endpoint), config);
+      } catch (networkErr) {
+        const isTimeout = networkErr?.name === "AbortError";
+        const netError = new Error(
+          isTimeout
+            ? "Login/request timed out. Backend server is not responding or unreachable."
+            : "Backend server is not running or unreachable. Please start the backend server and try again.",
+        );
+        netError.isNetworkError = true;
+        netError.isTimeout = isTimeout;
+        netError.cause = networkErr;
+        throw netError;
+      } finally {
+        if (timeoutId) clearTimeout(timeoutId);
+      }
+
+      const rawText = await response.text();
+      let data = {};
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          data = { message: rawText };
+        }
+      }
 
       if (!response.ok) {
         if (response.status === 401 && !endpoint.includes("/auth/login")) {
@@ -128,7 +177,21 @@ export const AuthProvider = ({ children }) => {
             window.location.href = "/login";
           }
         }
-        throw new Error(data.message || "Request failed");
+        const isGatewayDown = [502, 503, 504].includes(response.status);
+        const apiError = new Error(
+          data?.message ||
+            (isGatewayDown
+              ? "Backend server is currently unavailable. Please start the backend server and try again."
+              : "Request failed"),
+        );
+        apiError.status = response.status;
+        apiError.isNetworkError = isGatewayDown;
+        throw apiError;
+      }
+
+      const method = String(config.method || "GET").toUpperCase();
+      if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
+        invalidateCacheForEndpoint(endpoint);
       }
 
       return data;
@@ -169,6 +232,7 @@ export const AuthProvider = ({ children }) => {
       const response = await fetchAPI("/auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password }),
+        timeoutMs: 12000,
       });
 
       const token = response.result?.token || response.token;
@@ -178,9 +242,12 @@ export const AuthProvider = ({ children }) => {
         ...userData,
         role: normalizeRole(userData?.role),
       };
+      delete normalizedUserData.impersonatedBySuperAdmin;
 
       if (!token) throw new Error("No token received");
 
+      clearSuperAdminBackup();
+      clearClientCache();
       localStorage.setItem("token", token);
       if (refreshToken) {
         localStorage.setItem("refreshToken", refreshToken);
@@ -192,8 +259,14 @@ export const AuthProvider = ({ children }) => {
 
       return { success: true, user: normalizedUserData, token };
     } catch (err) {
-      setError(err.message);
-      return { success: false, error: err.message };
+      const message = err?.message || "Failed to login. Please try again.";
+      setError(message);
+      return {
+        success: false,
+        error: message,
+        status: err?.status,
+        isNetworkError: Boolean(err?.isNetworkError),
+      };
     } finally {
       setLoading(false);
     }
@@ -204,6 +277,8 @@ export const AuthProvider = ({ children }) => {
   =============================== */
 
   const logout = useCallback(() => {
+    clearSuperAdminBackup();
+    clearClientCache();
     localStorage.clear();
     setUser(null);
   }, []);

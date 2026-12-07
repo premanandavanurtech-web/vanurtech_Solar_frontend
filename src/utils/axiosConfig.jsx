@@ -1,5 +1,7 @@
 import axios from 'axios';
 import { API_BASE_URL } from './apiConfig';
+import { invalidateCacheForEndpoint } from './clientCache';
+import { getSuperAdminBackup } from './superAdminSession';
 
 // Create axios instance
 const axiosInstance = axios.create({
@@ -13,7 +15,11 @@ const axiosInstance = axios.create({
 // Request interceptor
 axiosInstance.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('token');
+    let token = localStorage.getItem('token');
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/super-admin')) {
+      const backup = getSuperAdminBackup();
+      if (backup?.token) token = backup.token;
+    }
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -36,6 +42,10 @@ axiosInstance.interceptors.request.use(
 // Response interceptor
 axiosInstance.interceptors.response.use(
   (response) => {
+    const method = String(response?.config?.method || 'GET').toUpperCase();
+    if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+      invalidateCacheForEndpoint(response?.config?.url || '');
+    }
     return response;
   },
   async (error) => {

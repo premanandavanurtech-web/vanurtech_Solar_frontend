@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { useLocation, useNavigate, useParams } from "react-router-dom"
+import SolarLoader from "../components/SolarLoader"
 import {
   Sun,
   Phone,
@@ -1690,7 +1691,7 @@ export default function Page() {
 
     setSavedQuotation(nextQuotation)
     setCurrentQuotation(nextQuotation)
-    const publicOrigin = process.env.REACT_APP_PUBLIC_APP_URL || (window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1" ? window.location.origin : "https://vanurtech-solar-frontend.vercel.app");
+    const publicOrigin = (process.env.REACT_APP_PUBLIC_APP_URL || "https://vanurtech-solar-frontend.vercel.app").replace(/\/+$/, "");
     setShareLink(`${publicOrigin}/q/${nextQuotation.shareToken}`)
     setShareDialogOpen(true)
   }
@@ -1711,13 +1712,11 @@ export default function Page() {
 
   if (loading) {
     return (
-      <main className="grid min-h-screen place-items-center bg-slate-900 text-white p-6">
-        <div className="flex flex-col items-center">
-          <Loader2 className="h-10 w-10 animate-spin text-amber-400 mb-3" />
-          <p className="text-base font-semibold text-slate-100">Loading Solar Proposal & PDF...</p>
-          <p className="text-xs text-slate-400 mt-1">Preparing official quotation document</p>
-        </div>
-      </main>
+      <SolarLoader
+        fullScreen
+        label="Loading Solar Proposal & PDF..."
+        sublabel="Preparing official quotation document"
+      />
     )
   }
 

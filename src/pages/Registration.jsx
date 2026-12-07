@@ -1,4 +1,5 @@
 // pages/RegistrationPage.jsx (Bug-Free Version)
+import SolarLoader from "../components/SolarLoader";
 import React, {
   useState,
   useEffect,
@@ -3554,7 +3555,7 @@ export default function RegistrationPage() {
   }
 
   if (loading && registrationsData.registrations.length === 0) {
-    return <LoadingSkeleton />;
+    return <SolarLoader variant="page" />;
   }
 
   if (error && registrationsData.registrations.length === 0) {

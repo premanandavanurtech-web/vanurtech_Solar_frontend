@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import SolarLoader from "../components/SolarLoader";
 import {
   alpha,
   Avatar,
@@ -341,6 +342,10 @@ export default function AllQuotes() {
     const cached = loadQuotationLibrary();
     return Array.isArray(cached) && cached.length > 0 ? cached : [];
   });
+  const [loading, setLoading] = useState(() => {
+    const cached = loadQuotationLibrary();
+    return !(Array.isArray(cached) && cached.length > 0);
+  });
   const [selectedStatus, setSelectedStatus] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [menuAnchor, setMenuAnchor] = useState(null);
@@ -359,6 +364,8 @@ export default function AllQuotes() {
     const cached = loadQuotationLibrary();
     if (Array.isArray(cached) && cached.length > 0) {
       setQuotations(cached);
+    } else {
+      setLoading(true);
     }
 
     // 2. Fetch server quotations to ensure full sync
@@ -370,6 +377,9 @@ export default function AllQuotes() {
       })
       .catch((err) => {
         console.warn("Failed to fetch server quotations:", err);
+      })
+      .finally(() => {
+        setLoading(false);
       });
   }, []);
 
@@ -899,7 +909,13 @@ export default function AllQuotes() {
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {paginatedQuotations.map((quotation) => {
+                    {loading ? (
+                      <TableRow>
+                        <TableCell colSpan={6} align="center" sx={{ py: 3 }}>
+                          <SolarLoader compact label="Loading quotations..." minHeight="180px" />
+                        </TableCell>
+                      </TableRow>
+                    ) : paginatedQuotations.map((quotation) => {
                       const statusMeta = STATUS_META[quotation.resolvedStatus] || STATUS_META.draft;
 
                       return (

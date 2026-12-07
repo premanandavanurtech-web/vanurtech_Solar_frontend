@@ -22,6 +22,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import LiveTrackMap from "../utils/Livetrackmap";
 import { API_ORIGIN } from "../utils/apiConfig";
+import SolarLoader from "../components/SolarLoader";
 
 const API = API_ORIGIN;
 
@@ -807,11 +808,7 @@ const TeamAttendance = () => {
   ];
 
   if (loading) {
-    return (
-      <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "60vh" }}>
-        <CircularProgress sx={{ color: "#3b82f6" }} />
-      </Box>
-    );
+    return <SolarLoader variant="attendance" />;
   }
 
   return (

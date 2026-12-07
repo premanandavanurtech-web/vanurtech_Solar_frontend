@@ -6,6 +6,7 @@ import React, {
   useMemo,
   useRef,
 } from "react";
+import SolarLoader from "../components/SolarLoader";
 import {
   Box,
   Typography,
@@ -2637,7 +2638,7 @@ export default function BankLoanApply() {
   }
 
   if (loading && loansData.loans.length === 0) {
-    return <LoadingSkeleton />;
+    return <SolarLoader variant="page" />;
   }
 
   if (error && loansData.loans.length === 0) {

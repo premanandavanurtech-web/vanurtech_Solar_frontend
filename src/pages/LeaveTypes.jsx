@@ -1,15 +1,13 @@
 // pages/LeaveTypes.jsx (Dark Theme matching exact target screenshot design)
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Box,
   Button,
-  Card,
   Chip,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  Divider,
   IconButton,
   MenuItem,
   Paper,
@@ -22,7 +20,7 @@ import {
   TableRow,
   TextField,
   Typography,
-  alpha,
+  useTheme,
 } from "@mui/material";
 import {
   Add,
@@ -30,111 +28,33 @@ import {
   EditOutlined,
   CalendarToday,
 } from "@mui/icons-material";
+import { useAuth } from "../contexts/AuthContext";
 
-const COLOR = {
-  get isDark() {
-    return (localStorage.getItem("appThemeMode") || "dark") === "dark";
-  },
-  get bg() { return this.isDark ? "#060a12" : "#f6f8fc"; },
-  get card() { return this.isDark ? "#0e1424" : "#ffffff"; },
-  get cardHover() { return this.isDark ? "#131b30" : "#f8fafc"; },
-  get cardHeader() { return this.isDark ? "#0b101c" : "#ffffff"; },
-  get tableHead() { return this.isDark ? "#0b101c" : "#f8fafc"; },
-  get border() { return this.isDark ? "rgba(255, 255, 255, 0.08)" : "#e2e8f0"; },
-  get text() { return this.isDark ? "#f8fafc" : "#0f172a"; },
-  get textSub() { return this.isDark ? "#94a3b8" : "#334155"; },
-  get textMuted() { return this.isDark ? "#64748b" : "#64748b"; },
-  blue: "#3b82f6",
-  green: "#10b981",
-  red: "#ef4444",
+const getLeaveTypeStorageKey = (user) => {
+  const scope = user?.company || user?._id || user?.id || "anon";
+  return `solar_leave_types_${scope}`;
 };
 
-const initialLeaveTypes = [
-  {
-    id: 1,
-    name: "Casual Leave",
-    code: "CL",
-    annualQuota: 12.0,
-    carryForward: "No",
-    paid: "Yes",
-    halfDay: "Yes",
-    encashable: "No",
-    docRequired: "No",
-    status: "Active",
-  },
-  {
-    id: 2,
-    name: "Sick Leave",
-    code: "SL",
-    annualQuota: 8.0,
-    carryForward: "No",
-    paid: "Yes",
-    halfDay: "Yes",
-    encashable: "No",
-    docRequired: "+2d",
-    status: "Active",
-  },
-  {
-    id: 3,
-    name: "Earned Leave",
-    code: "EL",
-    annualQuota: 15.0,
-    carryForward: "Yes (10.0d)",
-    paid: "Yes",
-    halfDay: "No",
-    encashable: "Yes",
-    docRequired: "No",
-    status: "Active",
-  },
-  {
-    id: 4,
-    name: "Compensatory Off",
-    code: "CO",
-    annualQuota: 0.0,
-    carryForward: "No",
-    paid: "Yes",
-    halfDay: "Yes",
-    encashable: "No",
-    docRequired: "No",
-    status: "Active",
-  },
-  {
-    id: 5,
-    name: "Maternity Leave",
-    code: "ML",
-    annualQuota: 182.0,
-    carryForward: "No",
-    paid: "Yes",
-    halfDay: "No",
-    encashable: "No",
-    docRequired: "+dd",
-    status: "Active",
-  },
-  {
-    id: 6,
-    name: "Paternity Leave",
-    code: "PL",
-    annualQuota: 5.0,
-    carryForward: "No",
-    paid: "Yes",
-    halfDay: "No",
-    encashable: "No",
-    docRequired: "+dd",
-    status: "Active",
-  },
-  {
-    id: 7,
-    name: "Loss of Pay",
-    code: "LOP",
-    annualQuota: 0.0,
-    carryForward: "No",
-    paid: "No",
-    halfDay: "Yes",
-    encashable: "No",
-    docRequired: "No",
-    status: "Active",
-  },
-];
+const getPalette = (isDark) => ({
+  bg: isDark ? "#060a12" : "#f6f8fc",
+  card: isDark ? "#0e1424" : "#ffffff",
+  cardHover: isDark ? "#131b30" : "#f8fafc",
+  cardHeader: isDark ? "#0b101c" : "#ffffff",
+  tableHead: isDark ? "#0b101c" : "#f8fafc",
+  inputBg: isDark ? "#080c16" : "#f8fafc",
+  border: isDark ? "rgba(255, 255, 255, 0.08)" : "#e2e8f0",
+  inputBorder: isDark ? "rgba(255, 255, 255, 0.14)" : "#cbd5e1",
+  text: isDark ? "#f8fafc" : "#0f172a",
+  textSub: isDark ? "#cbd5e1" : "#334155",
+  textMuted: isDark ? "#94a3b8" : "#64748b",
+  pillMutedBg: isDark ? "rgba(255, 255, 255, 0.06)" : "#f1f5f9",
+  greenText: isDark ? "#34d399" : "#047857",
+  blueText: isDark ? "#60a5fa" : "#1d4ed8",
+  redText: isDark ? "#f87171" : "#dc2626",
+  blue: "#3b82f6",
+});
+
+const EMPTY_LEAVE_TYPES = [];
 
 const createEmptyForm = () => ({
   name: "",
@@ -150,7 +70,7 @@ const createEmptyForm = () => ({
 
 const formatQuota = (value) => Number(value || 0).toFixed(1);
 
-const DarkPillCell = ({ value }) => {
+const DarkPillCell = ({ value, COLOR }) => {
   const isPositive = value === "Yes" || value.startsWith("Yes") || value.startsWith("+");
   return (
     <Chip
@@ -162,8 +82,8 @@ const DarkPillCell = ({ value }) => {
         fontSize: "0.72rem",
         fontWeight: 700,
         px: 0.5,
-        bgcolor: isPositive ? "rgba(16, 185, 129, 0.15)" : "rgba(255, 255, 255, 0.06)",
-        color: isPositive ? "#34d399" : COLOR.textMuted,
+        bgcolor: isPositive ? "rgba(16, 185, 129, 0.14)" : COLOR.pillMutedBg,
+        color: isPositive ? COLOR.greenText : COLOR.textMuted,
         border: isPositive ? "1px solid rgba(16, 185, 129, 0.3)" : `1px solid ${COLOR.border}`,
       }}
     />
@@ -171,7 +91,28 @@ const DarkPillCell = ({ value }) => {
 };
 
 export default function LeaveTypes() {
-  const [leaveTypes, setLeaveTypes] = useState(initialLeaveTypes);
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
+  const COLOR = useMemo(() => getPalette(isDark), [isDark]);
+  const { user } = useAuth();
+  const storageKey = useMemo(() => getLeaveTypeStorageKey(user), [user]);
+
+  const [leaveTypes, setLeaveTypes] = useState(() => {
+    try {
+      const saved = localStorage.getItem(getLeaveTypeStorageKey(user));
+      return saved ? JSON.parse(saved) : EMPTY_LEAVE_TYPES;
+    } catch {
+      return EMPTY_LEAVE_TYPES;
+    }
+  });
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      setLeaveTypes(saved ? JSON.parse(saved) : EMPTY_LEAVE_TYPES);
+    } catch {
+      setLeaveTypes(EMPTY_LEAVE_TYPES);
+    }
+  }, [storageKey]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [formValues, setFormValues] = useState(createEmptyForm());
@@ -230,16 +171,26 @@ export default function LeaveTypes() {
       return;
     }
 
-    setLeaveTypes((prev) =>
-      editingId
+    setLeaveTypes((prev) => {
+      const next = editingId
         ? prev.map((item) => (item.id === editingId ? payload : item))
-        : [...prev, payload]
-    );
+        : [...prev, payload];
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
     closeDialog();
   };
 
   const handleDelete = (leaveTypeId) => {
-    setLeaveTypes((prev) => prev.filter((item) => item.id !== leaveTypeId));
+    setLeaveTypes((prev) => {
+      const next = prev.filter((item) => item.id !== leaveTypeId);
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
   };
 
   return (
@@ -282,8 +233,8 @@ export default function LeaveTypes() {
                 label={totalTypes}
                 size="small"
                 sx={{
-                  bgcolor: "rgba(59, 130, 246, 0.2)",
-                  color: "#60a5fa",
+                  bgcolor: isDark ? "rgba(59, 130, 246, 0.2)" : "rgba(59, 130, 246, 0.1)",
+                  color: COLOR.blueText,
                   fontWeight: 800,
                   borderRadius: "999px",
                   height: 22,
@@ -327,6 +278,7 @@ export default function LeaveTypes() {
                     key={head}
                     sx={{
                       borderColor: COLOR.border,
+                      bgcolor: COLOR.tableHead,
                       color: COLOR.textMuted,
                       fontSize: "0.68rem",
                       fontWeight: 800,
@@ -342,7 +294,19 @@ export default function LeaveTypes() {
             </TableHead>
 
             <TableBody>
-              {leaveTypes.map((leaveType) => (
+              {leaveTypes.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={10} align="center" sx={{ py: 7, borderColor: COLOR.border }}>
+                    <Typography variant="subtitle2" fontWeight={700} sx={{ color: COLOR.text, mb: 0.5 }}>
+                      No leave types configured yet.
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: COLOR.textMuted }}>
+                      Click &quot;Add Leave Type&quot; to set up leave policies for your organization.
+                    </Typography>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                leaveTypes.map((leaveType) => (
                 <TableRow
                   key={leaveType.id}
                   sx={{
@@ -367,27 +331,27 @@ export default function LeaveTypes() {
 
                   {/* Carry Forward */}
                   <TableCell sx={{ borderColor: COLOR.border }}>
-                    <DarkPillCell value={leaveType.carryForward} />
+                    <DarkPillCell value={leaveType.carryForward} COLOR={COLOR} />
                   </TableCell>
 
                   {/* Paid */}
                   <TableCell sx={{ borderColor: COLOR.border }}>
-                    <DarkPillCell value={leaveType.paid} />
+                    <DarkPillCell value={leaveType.paid} COLOR={COLOR} />
                   </TableCell>
 
                   {/* Half Day */}
                   <TableCell sx={{ borderColor: COLOR.border }}>
-                    <DarkPillCell value={leaveType.halfDay} />
+                    <DarkPillCell value={leaveType.halfDay} COLOR={COLOR} />
                   </TableCell>
 
                   {/* Encashable */}
                   <TableCell sx={{ borderColor: COLOR.border }}>
-                    <DarkPillCell value={leaveType.encashable} />
+                    <DarkPillCell value={leaveType.encashable} COLOR={COLOR} />
                   </TableCell>
 
                   {/* Doc Required */}
                   <TableCell sx={{ borderColor: COLOR.border }}>
-                    <DarkPillCell value={leaveType.docRequired} />
+                    <DarkPillCell value={leaveType.docRequired} COLOR={COLOR} />
                   </TableCell>
 
                   {/* Status */}
@@ -400,8 +364,8 @@ export default function LeaveTypes() {
                         borderRadius: "999px",
                         fontWeight: 800,
                         fontSize: "0.72rem",
-                        bgcolor: "rgba(16, 185, 129, 0.15)",
-                        color: "#34d399",
+                        bgcolor: "rgba(16, 185, 129, 0.14)",
+                        color: COLOR.greenText,
                         border: "1px solid rgba(16, 185, 129, 0.3)",
                       }}
                     />
@@ -418,7 +382,7 @@ export default function LeaveTypes() {
                           height: 30,
                           borderRadius: "8px",
                           bgcolor: "rgba(59, 130, 246, 0.12)",
-                          color: "#60a5fa",
+                          color: COLOR.blueText,
                           border: "1px solid rgba(59, 130, 246, 0.3)",
                           "&:hover": { bgcolor: "rgba(59, 130, 246, 0.25)" },
                         }}
@@ -434,7 +398,7 @@ export default function LeaveTypes() {
                           height: 30,
                           borderRadius: "8px",
                           bgcolor: "rgba(239, 68, 68, 0.12)",
-                          color: "#f87171",
+                          color: COLOR.redText,
                           border: "1px solid rgba(239, 68, 68, 0.3)",
                           "&:hover": { bgcolor: "rgba(239, 68, 68, 0.25)" },
                         }}
@@ -444,7 +408,8 @@ export default function LeaveTypes() {
                     </Stack>
                   </TableCell>
                 </TableRow>
-              ))}
+              ))
+              )}
             </TableBody>
           </Table>
         </TableContainer>
@@ -478,10 +443,10 @@ export default function LeaveTypes() {
               size="small"
               sx={{
                 "& .MuiOutlinedInput-root": {
-                  bgcolor: "#080c16",
+                  bgcolor: COLOR.inputBg,
                   color: COLOR.text,
                   borderRadius: "10px",
-                  "& fieldset": { borderColor: COLOR.border },
+                  "& fieldset": { borderColor: COLOR.inputBorder },
                 },
                 "& .MuiInputLabel-root": { color: COLOR.textMuted },
               }}
@@ -494,10 +459,10 @@ export default function LeaveTypes() {
               size="small"
               sx={{
                 "& .MuiOutlinedInput-root": {
-                  bgcolor: "#080c16",
+                  bgcolor: COLOR.inputBg,
                   color: COLOR.text,
                   borderRadius: "10px",
-                  "& fieldset": { borderColor: COLOR.border },
+                  "& fieldset": { borderColor: COLOR.inputBorder },
                 },
                 "& .MuiInputLabel-root": { color: COLOR.textMuted },
               }}
@@ -511,10 +476,10 @@ export default function LeaveTypes() {
               size="small"
               sx={{
                 "& .MuiOutlinedInput-root": {
-                  bgcolor: "#080c16",
+                  bgcolor: COLOR.inputBg,
                   color: COLOR.text,
                   borderRadius: "10px",
-                  "& fieldset": { borderColor: COLOR.border },
+                  "& fieldset": { borderColor: COLOR.inputBorder },
                 },
                 "& .MuiInputLabel-root": { color: COLOR.textMuted },
               }}
@@ -529,10 +494,10 @@ export default function LeaveTypes() {
                 size="small"
                 sx={{
                   "& .MuiOutlinedInput-root": {
-                    bgcolor: "#080c16",
+                    bgcolor: COLOR.inputBg,
                     color: COLOR.text,
                     borderRadius: "10px",
-                    "& fieldset": { borderColor: COLOR.border },
+                    "& fieldset": { borderColor: COLOR.inputBorder },
                   },
                   "& .MuiInputLabel-root": { color: COLOR.textMuted },
                 }}
@@ -550,10 +515,10 @@ export default function LeaveTypes() {
                 size="small"
                 sx={{
                   "& .MuiOutlinedInput-root": {
-                    bgcolor: "#080c16",
+                    bgcolor: COLOR.inputBg,
                     color: COLOR.text,
                     borderRadius: "10px",
-                    "& fieldset": { borderColor: COLOR.border },
+                    "& fieldset": { borderColor: COLOR.inputBorder },
                   },
                   "& .MuiInputLabel-root": { color: COLOR.textMuted },
                 }}
@@ -573,10 +538,10 @@ export default function LeaveTypes() {
                 size="small"
                 sx={{
                   "& .MuiOutlinedInput-root": {
-                    bgcolor: "#080c16",
+                    bgcolor: COLOR.inputBg,
                     color: COLOR.text,
                     borderRadius: "10px",
-                    "& fieldset": { borderColor: COLOR.border },
+                    "& fieldset": { borderColor: COLOR.inputBorder },
                   },
                   "& .MuiInputLabel-root": { color: COLOR.textMuted },
                 }}
@@ -594,10 +559,10 @@ export default function LeaveTypes() {
                 size="small"
                 sx={{
                   "& .MuiOutlinedInput-root": {
-                    bgcolor: "#080c16",
+                    bgcolor: COLOR.inputBg,
                     color: COLOR.text,
                     borderRadius: "10px",
-                    "& fieldset": { borderColor: COLOR.border },
+                    "& fieldset": { borderColor: COLOR.inputBorder },
                   },
                   "& .MuiInputLabel-root": { color: COLOR.textMuted },
                 }}

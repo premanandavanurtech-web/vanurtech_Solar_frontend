@@ -17,6 +17,7 @@ import PictureAsPdfRounded from "@mui/icons-material/PictureAsPdfRounded";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useAuth } from "../contexts/AuthContext";
+import SolarLoader from "../components/SolarLoader";
 
 const text = (value, fallback = "-") => {
   if (value === undefined || value === null || value === "") return fallback;
@@ -143,7 +144,12 @@ export default function WorkRegister() {
 
       <Paper sx={{ overflow: "auto" }}>
         {loading ? (
-          <Box sx={{ p: 5, textAlign: "center" }}><CircularProgress /></Box>
+          <SolarLoader
+            compact
+            label="Loading Work Register..."
+            sublabel="Fetching daily installer reports"
+            minHeight="280px"
+          />
         ) : (
           <Table size="small">
             <TableHead>

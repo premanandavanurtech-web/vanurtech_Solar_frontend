@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import SolarLoader from "../components/SolarLoader";
 import {
   Alert,
   Box,
@@ -3493,12 +3494,7 @@ function InventoryERP() {
 
             {/* List area */}
             {loadingConvertedProjects ? (
-              <Stack alignItems="center" justifyContent="center" py={6} spacing={2}>
-                <CircularProgress size={36} sx={{ color: INDIGO }} />
-                <Typography variant="body2" color={isDark ? "#94a3b8" : "#64748b"} fontWeight={600}>
-                  Scanning converted projects with empty materials...
-                </Typography>
-              </Stack>
+              <SolarLoader compact label="Scanning converted projects..." minHeight="220px" />
             ) : filteredConvertedProjects.length === 0 ? (
               <Paper
                 sx={{

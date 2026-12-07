@@ -1,5 +1,5 @@
 // contexts/DashboardContext.js
-import React, { createContext, useState, useContext, useCallback } from "react";
+import React, { createContext, useState, useContext, useCallback, useRef, useEffect } from "react";
 import { useAuth } from "./AuthContext";
 
 const DashboardContext = createContext({});
@@ -29,52 +29,58 @@ export const DashboardProvider = ({ children }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(null);
+  const [activePeriod, setActivePeriod] = useState("all");
+  const loadedKeyRef = useRef("");
+  const prevUserIdRef = useRef(user?._id || null);
 
-  /** 🔹 Fetch dashboard data based on user role */
-  const fetchDashboardData = useCallback(async (forceRefresh = false) => {
+  /** 🔹 Fetch dashboard data based on user role & period */
+  const fetchDashboardData = useCallback(async (forceOrOptions = false, periodArg = null) => {
     try {
-      // Return cached data if not forcing refresh and data exists
-      if (!forceRefresh && dashboardData) {
+      const opts =
+        forceOrOptions && typeof forceOrOptions === "object"
+          ? forceOrOptions
+          : { forceRefresh: Boolean(forceOrOptions), period: periodArg };
+      const forceRefresh = Boolean(opts.forceRefresh);
+      const targetPeriod = String(opts.period || activePeriod || "all").toLowerCase();
+      const cacheKey = `${user?._id || "anon"}:${targetPeriod}`;
+
+      if (!forceRefresh && dashboardData && loadedKeyRef.current === cacheKey) {
         return { success: true, data: dashboardData };
       }
 
+      setActivePeriod(targetPeriod);
       setLoading(true);
       setError(null);
 
       const userRole = normalizeRole(user?.role);
-      //console.log('Fetching dashboard for role:', userRole);
 
       let endpoint;
-      let requestBody = {};
 
-      // Determine API endpoint based on role
       switch (userRole) {
         case "ADMIN":
         case "SUPER_ADMIN":
         case "PROJECT_HEAD":
         case "MANAGER":
-          endpoint = "/lead/HeadOfficeDashboard";
+          endpoint = `/lead/HeadOfficeDashboard?period=${encodeURIComponent(targetPeriod)}`;
           break;
         case "SUPERVISOR":
-          endpoint = "/lead/InchargeDashboard";
+          endpoint = `/lead/InchargeDashboard?period=${encodeURIComponent(targetPeriod)}`;
           break;
         case "INSTALLER":
-          endpoint = "/lead/TeamDashboard";
+          endpoint = `/lead/TeamDashboard?period=${encodeURIComponent(targetPeriod)}`;
           break;
         default:
-          endpoint = "/lead/HeadOfficeDashboard";
+          endpoint = `/lead/HeadOfficeDashboard?period=${encodeURIComponent(targetPeriod)}`;
           break;
       }
 
-      // Fetch dashboard data
       const response = await fetchAPI(endpoint, {
         method: "GET"
       });
 
-      //console.log('Dashboard API response:', response);
-
       if (response?.success) {
         const dashboardResult = response.result;
+        loadedKeyRef.current = cacheKey;
         setDashboardData(dashboardResult);
         setLastUpdated(new Date());
         return { success: true, data: dashboardResult };
@@ -88,19 +94,31 @@ export const DashboardProvider = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  }, [fetchAPI, user, dashboardData]);
+  }, [fetchAPI, user?._id, user?.role, dashboardData, activePeriod]);
 
   /** 🔹 Refresh dashboard data */
-  const refreshDashboard = async () => {
-    return await fetchDashboardData(true);
-  };
+  const refreshDashboard = useCallback(async (periodOverride = null) => {
+    return await fetchDashboardData({ forceRefresh: true, period: periodOverride || activePeriod });
+  }, [fetchDashboardData, activePeriod]);
 
   /** 🔹 Clear dashboard data */
-  const clearDashboardData = () => {
+  const clearDashboardData = useCallback(() => {
+    loadedKeyRef.current = "";
     setDashboardData(null);
     setError(null);
     setLastUpdated(null);
-  };
+  }, []);
+
+  useEffect(() => {
+    const currentUserId = user?._id || null;
+    if (prevUserIdRef.current !== currentUserId || !currentUserId) {
+      prevUserIdRef.current = currentUserId;
+      loadedKeyRef.current = "";
+      setDashboardData(null);
+      setError(null);
+      setLastUpdated(null);
+    }
+  }, [user?._id]);
 
   /** 🔹 Format date/time */
   const formatDateTime = (dateString) => {
@@ -128,6 +146,7 @@ export const DashboardProvider = ({ children }) => {
         loading,
         error,
         lastUpdated,
+        activePeriod,
         fetchDashboardData,
         refreshDashboard,
         clearDashboardData,

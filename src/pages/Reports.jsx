@@ -1,5 +1,6 @@
 // pages/ReportsPage.jsx (Fixed with correct attendance report structure)
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import SolarLoader from "../components/SolarLoader";
 import {
   Box,
   Typography,
@@ -1674,7 +1675,7 @@ export default function ReportsPage() {
   };
 
   if (loading && !Object.keys(reportsData).length) {
-    return <LoadingSkeleton />;
+    return <SolarLoader variant="page" />;
   }
 
   return (

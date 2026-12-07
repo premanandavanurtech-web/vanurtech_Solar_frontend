@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
+import SolarLoader from "../components/SolarLoader";
 import {
   Box,
   Typography,
@@ -43,16 +44,22 @@ import {
 } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
 import axiosInstance from "../utils/axiosConfig";
+import { useAuth } from "../contexts/AuthContext";
 import { toast } from "../components/useToast.jsx";
 import SalarySlipModal from "../components/SalarySlipDocument";
 import {
   PAYROLL_STATUS,
   SLIP_STATUS,
-  getMonthlySalarySlips,
+  getSavedSalaryStructure,
   getAvailablePayrollMonths,
   getCurrentPayrollMonth,
   getMonthPeriodDetails,
 } from "../utils/payrollWorkflowStorage";
+
+const isTopAdminAccount = (role) =>
+  ["head_office", "admin_panel", "admin", "super_admin", "superadmin"].includes(
+    String(role || "").trim().toLowerCase().replace(/[\s-]+/g, "_")
+  );
 
 const DEPARTMENTS = [
   "All Roles",
@@ -68,6 +75,8 @@ export default function Payslips() {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const tenantScope = user?.company || user?._id || "";
 
   // Dynamic available months up to current month (no future months)
   const monthOptions = useMemo(() => getAvailablePayrollMonths(12), []);
@@ -141,6 +150,7 @@ export default function Payslips() {
       } else if (overviewData.employees && Array.isArray(overviewData.employees)) {
         users = overviewData.employees;
       }
+      users = (Array.isArray(users) ? users : []).filter((u) => !isTopAdminAccount(u?.role));
       setDbUsers(users);
 
       let structures = [];
@@ -156,51 +166,6 @@ export default function Payslips() {
         const pData = pRoot.result || pRoot.data || pRoot;
         payslipsFromDb = pData.payslips || pRoot.payslips || (Array.isArray(pData) ? pData : []);
       }
-
-      const templates = {
-        Incharge: {
-          basic: 10000,
-          earnings: [
-            { component: "Basic Salary", amount: 10000 },
-            { component: "House Rent Allowance (HRA)", amount: 2000 },
-          ],
-          deductions: [
-            { component: "Provident Fund (PF)", amount: 1800 },
-            { component: "Professional Tax (PT)", amount: 200 },
-            { component: "TDS / Tax", amount: 1000 },
-          ],
-        },
-        Supervisor: {
-          basic: 26000,
-          earnings: [
-            { component: "Basic Salary", amount: 26000 },
-            { component: "House Rent Allowance (HRA)", amount: 10400 },
-            { component: "Field Supervision Allowance", amount: 4000 },
-            { component: "Site Travel Allowance", amount: 2500 },
-            { component: "Communication Allowance", amount: 1000 },
-          ],
-          deductions: [
-            { component: "Provident Fund (PF)", amount: 3120 },
-            { component: "Professional Tax (PT)", amount: 200 },
-            { component: "TDS / Tax", amount: 1200 },
-          ],
-        },
-        Manager: {
-          basic: 35000,
-          earnings: [
-            { component: "Basic Salary", amount: 35000 },
-            { component: "House Rent Allowance (HRA)", amount: 14000 },
-            { component: "Management Allowance", amount: 8000 },
-            { component: "Travel & Conveyance", amount: 4000 },
-            { component: "Performance Incentive", amount: 5000 },
-          ],
-          deductions: [
-            { component: "Provident Fund (PF)", amount: 4200 },
-            { component: "Professional Tax (PT)", amount: 200 },
-            { component: "TDS / Tax", amount: 2500 },
-          ],
-        },
-      };
 
       const normalizeRole = (r, d) => {
         const str = `${r || ""} ${d || ""}`.toLowerCase();
@@ -292,20 +257,30 @@ export default function Payslips() {
         const empId = u.employeeId || u.empId || (empRole === "Incharge" ? `I${String(idx + 15).padStart(4, "0")}` : empRole === "Supervisor" ? `S${String(idx + 10).padStart(4, "0")}` : `E${String(idx + 1).padStart(4, "0")}`);
         const initials = `${u.firstName?.[0] || name[0] || "E"}${u.lastName?.[0] || ""}`.toUpperCase();
 
-        // Check if DB custom structure exists
+        // Check if DB custom structure or tenant local structure exists
         const userStruct = structures.find((s) => String(s.employee?._id || s.employee || s.user?._id || s.user) === String(u._id))?.structure
           || structures.find((s) => String(s.employee?._id || s.employee || s.user?._id || s.user) === String(u._id));
+        const localStruct = !userStruct
+          ? getSavedSalaryStructure({ id: u._id, _id: u._id, empId, name, department: empRole, role: u.role })
+          : null;
 
-        const defaultTemplate = templates[empRole] || templates.Incharge;
+        let basicSalary = Number(userStruct?.basicSalary || 0);
+        let earnings = [];
+        let deductions = [];
 
-        let basicSalary = Number(userStruct?.basicSalary || defaultTemplate.basic);
-        let earnings = userStruct?.earnings?.length > 0
-          ? userStruct.earnings.map((e) => ({ component: e.name || e.component, amount: Number(e.amount) || 0 }))
-          : defaultTemplate.earnings;
-        
-        let deductions = userStruct?.deductions?.length > 0
-          ? userStruct.deductions.map((d) => ({ component: d.name || d.component, amount: Number(d.amount) || 0 }))
-          : defaultTemplate.deductions;
+        if (userStruct?.earnings?.length > 0) {
+          earnings = userStruct.earnings.map((e) => ({ component: e.name || e.component, amount: Number(e.amount) || 0 }));
+        } else if (localStruct?.earnings?.length > 0) {
+          earnings = localStruct.earnings.map((e) => ({ component: e.component || e.name, amount: Number(e.amount) || 0 }));
+          const bItem = earnings.find((e) => (e.component || "").toLowerCase().includes("basic"));
+          basicSalary = bItem ? bItem.amount : earnings[0]?.amount || 0;
+        }
+
+        if (userStruct?.deductions?.length > 0) {
+          deductions = userStruct.deductions.map((d) => ({ component: d.name || d.component, amount: Number(d.amount) || 0 }));
+        } else if (localStruct?.deductions?.length > 0) {
+          deductions = localStruct.deductions.map((d) => ({ component: d.component || d.name, amount: Number(d.amount) || 0 }));
+        }
 
         const gross = earnings.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
@@ -361,11 +336,11 @@ export default function Payslips() {
           role: u.role || empRole,
           month: monthStr,
           payPeriod: periodDetails.payPeriod,
-          joiningDate: u.joiningDate || (u.createdAt ? new Date(u.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "03 Oct 2026"),
-          bankName: u.bankName || "State Bank of India",
-          accountNo: u.accountNumber || "XXXX XXXX 7890",
-          ifscCode: u.ifsc || "SBIN0001234",
-          pan: u.pan || "ABCPD1234F",
+          joiningDate: u.joiningDate || (u.createdAt ? new Date(u.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—"),
+          bankName: u.bankName || "—",
+          accountNo: u.accountNumber || "—",
+          ifscCode: u.ifsc || "—",
+          pan: u.pan || "—",
           basicSalary,
           basic: basicSalary,
           gross,
@@ -382,24 +357,21 @@ export default function Payslips() {
         };
       });
 
-      if (combinedSlips.length > 0) {
-        setDbSlips(combinedSlips);
-      } else {
-        const local = getMonthlySalarySlips(monthStr);
-        setDbSlips(local.slips || []);
-      }
+      setDbSlips(combinedSlips);
     } catch (err) {
       console.error("Failed to load backend payslips:", err);
-      const local = getMonthlySalarySlips(monthStr);
-      setDbSlips(local.slips || []);
+      setDbSlips([]);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
+    setDbSlips([]);
+    setDbUsers([]);
+    setSentSlipsMap({});
     loadBackendPayslips(selectedMonth);
-  }, [selectedMonth, loadBackendPayslips]);
+  }, [selectedMonth, tenantScope, loadBackendPayslips]);
 
   const rawSlips = dbSlips;
   const isPayrollFinalized = true;
@@ -898,11 +870,8 @@ export default function Payslips() {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
-                    <CircularProgress size={32} sx={{ color: "#1d68f0", mb: 1.5 }} />
-                    <Typography variant="body2" sx={{ color: isDark ? "#94a3b8" : "#64748b", fontWeight: 600 }}>
-                      Loading employee salary slips from backend...
-                    </Typography>
+                  <TableCell colSpan={8} align="center" sx={{ py: 3 }}>
+                    <SolarLoader compact label="Loading employee salary slips..." minHeight="180px" />
                   </TableCell>
                 </TableRow>
               ) : displayedSlips.length === 0 ? (

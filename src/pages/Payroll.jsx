@@ -75,6 +75,7 @@ import {
 } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
 import axiosInstance from "../utils/axiosConfig";
+import { useAuth } from "../contexts/AuthContext";
 import { toast } from "../components/useToast.jsx";
 import SalarySlipModal from "../components/SalarySlipDocument";
 import {
@@ -92,10 +93,14 @@ import {
   resetMonthlyPayrollAction,
   adjustIndividualEmployeePayrollAction,
   getMonthPeriodDetails,
-  DEFAULT_HRMS_ROSTER,
   getAvailablePayrollMonths,
   getCurrentPayrollMonth,
 } from "../utils/payrollWorkflowStorage";
+
+const isTopAdminAccount = (role) =>
+  ["head_office", "admin_panel", "admin", "super_admin", "superadmin"].includes(
+    String(role || "").trim().toLowerCase().replace(/[\s-]+/g, "_")
+  );
 
 const DEPARTMENTS = [
   "All Roles",
@@ -111,6 +116,8 @@ export default function Payroll() {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const tenantScope = user?.company || user?._id || "";
 
   // Dynamic available months up to current month (no future months)
   const monthOptions = useMemo(() => getAvailablePayrollMonths(12), []);
@@ -272,6 +279,9 @@ export default function Payroll() {
           // Fallback to local roster
         }
       }
+      activeUsers = (Array.isArray(activeUsers) ? activeUsers : []).filter(
+        (u) => !isTopAdminAccount(u?.role)
+      );
 
       let mappedUsers = [];
       if (activeUsers && activeUsers.length > 0) {
@@ -345,14 +355,15 @@ export default function Payroll() {
   }, []);
 
   useEffect(() => {
+    setPayrollState(getMonthlyPayrollState(selectedMonth, []));
     loadPayrollForMonth(selectedMonth);
 
     const handleStorageChange = () => {
-      setPayrollState(getMonthlyPayrollState(selectedMonth));
+      loadPayrollForMonth(selectedMonth);
     };
     window.addEventListener("storage", handleStorageChange);
     return () => window.removeEventListener("storage", handleStorageChange);
-  }, [selectedMonth, loadPayrollForMonth]);
+  }, [selectedMonth, tenantScope, loadPayrollForMonth]);
 
   const employeesList = payrollState.employees || [];
   const overallStatus = payrollState.status; // "NOT_PROCESSED" | "READY" | "FINALIZED"

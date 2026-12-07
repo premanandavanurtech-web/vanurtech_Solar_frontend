@@ -69,10 +69,11 @@ const Settings = () => {
   // Modal control state: null | 'profile' | 'password' | 'theme'
   const [activeModal, setActiveModal] = useState(null);
 
-  // Dark Mode State
-  const [darkMode, setDarkMode] = useState(() => {
-    return localStorage.getItem("appThemeMode") === "dark";
-  });
+  // Dark Mode State (synced with global MUI theme mode)
+  const [darkMode, setDarkMode] = useState(() => isDark);
+  useEffect(() => {
+    setDarkMode(isDark);
+  }, [isDark]);
 
   // Live Validity Countdown
   const [nowMs, setNowMs] = useState(() => Date.now());

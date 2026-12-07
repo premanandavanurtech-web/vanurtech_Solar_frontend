@@ -1,6 +1,7 @@
 // pages/LeadOverview.jsx (Updated Modals Design)
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import SolarLoader from "../components/SolarLoader";
 import {
   Box,
   Typography,
@@ -137,6 +138,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import ConvertProjectDialog from "../components/ConvertProjectDialog";
 import { getQuotationsForLead, setCurrentQuotation, updateQuotationStatus } from "../utils/quotationStorage";
 import { resolveVisitStatus } from "../utils/visitStatus";
+import { getCachedEntry, setCachedEntry, invalidateCachePrefix } from "../utils/clientCache";
 
 // ========== CONSTANTS & UTILITIES ==========
 const PRIMARY_COLOR = "#2563eb";
@@ -1528,10 +1530,7 @@ const ViewLeadModal = React.memo(({ open, onClose, lead, userRole }) => {
         PaperProps={{ sx: { borderRadius: isMobile ? 0 : 3, overflow: "hidden" } }}>
         <ModalHeader icon={<Visibility />} title="Lead Details" subtitle="Loading..." color={PRIMARY_COLOR} onClose={onClose} />
         <DialogContent sx={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: 300 }}>
-          <Stack alignItems="center" spacing={2}>
-            <CircularProgress sx={{ color: PRIMARY_COLOR }} />
-            <Typography variant="body2" color="text.secondary">Loading lead details...</Typography>
-          </Stack>
+          <SolarLoader compact label="Loading lead details..." minHeight="220px" />
         </DialogContent>
       </Dialog>
     );
@@ -2335,10 +2334,7 @@ export const AssignLeadModal = React.memo(({ open, onClose, lead, onAssign, user
         )}
 
         {fetchingUsers ? (
-          <Box display="flex" flexDirection="column" alignItems="center" py={4} gap={1.5}>
-            <CircularProgress size={32} sx={{ color: "#00838f" }} />
-            <Typography variant="body2" color="text.secondary">Loading available users...</Typography>
-          </Box>
+          <SolarLoader compact label="Loading available users..." minHeight="180px" />
         ) : (
           <Stack spacing={2.5}>
             {showRoleSelection && (
@@ -2705,12 +2701,17 @@ const LeadOverview = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [leads, setLeads] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(isMobile ? 5 : isTablet ? 8 : 10);
-  const [totalLeads, setTotalLeads] = useState(0);
-  const [overviewStats, setOverviewStats] = useState({
+  const initialLeadsKey = `leads:list:p=0:l=${isMobile ? 5 : isTablet ? 8 : 10}:s=:st=all:qf=:sb=createdAt:so=desc:pr=All`;
+  const initialLeadsCached = getCachedEntry(initialLeadsKey)?.data || null;
+  const initialStatsCached = getCachedEntry("leads:stats")?.data || null;
+  const initialVisitCached = getCachedEntry("leads:visitSummary:all:all")?.data || null;
+
+  const [leads, setLeads] = useState(() => initialLeadsCached?.leads || []);
+  const [loading, setLoading] = useState(() => !initialLeadsCached);
+  const [totalLeads, setTotalLeads] = useState(() => initialLeadsCached?.totalLeads || 0);
+  const [overviewStats, setOverviewStats] = useState(() => initialStatsCached?.overviewStats || {
     totalLeads: 0,
     activeLeads: 0,
     newLeads: 0,
@@ -2729,7 +2730,7 @@ const LeadOverview = () => {
       projectConverted: 0,
     },
   });
-  const [visitSummary, setVisitSummary] = useState({
+  const [visitSummary, setVisitSummary] = useState(() => initialVisitCached || {
     totalVisits: 0,
     completedVisits: 0,
     scheduledVisits: 0,
@@ -2760,7 +2761,7 @@ const LeadOverview = () => {
   const [sortBy, setSortBy] = useState("createdAt");
   const [sortOrder, setSortOrder] = useState("desc");
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
-  const [todayFollowUpLeads, setTodayFollowUpLeads] = useState([]);
+  const [todayFollowUpLeads, setTodayFollowUpLeads] = useState(() => initialStatsCached?.todayFollowUpLeads || []);
   const containerRef = useRef(null);
   const debouncedSearchTerm = useDebounce(searchTerm, 500);
 
@@ -2808,9 +2809,23 @@ const LeadOverview = () => {
   const addLeads = () => navigate("/add-lead");
   const showSnackbar = useCallback((message, severity = "success") => setSnackbar({ open: true, message, severity }), []);
 
-  const fetchLeads = useCallback(async () => {
+  const leadsCacheKey = useMemo(() => {
+    if (quickFilter === "followUpToday") return "leads:list:followUpToday";
+    return `leads:list:p=${page}:l=${rowsPerPage}:s=${debouncedSearchTerm}:st=${statusFilter}:qf=${quickFilter}:sb=${sortBy}:so=${sortOrder}:pr=${period}`;
+  }, [quickFilter, page, rowsPerPage, debouncedSearchTerm, statusFilter, sortBy, sortOrder, period]);
+
+  const fetchLeads = useCallback(async (forceArg = false) => {
+    const force = forceArg === true;
+    const cached = getCachedEntry(leadsCacheKey);
+    if (cached && !force) {
+      setLeads(cached.data?.leads || []);
+      setTotalLeads(cached.data?.totalLeads || 0);
+      setLoading(false);
+      if (!cached.isStale) return;
+    }
+
     try {
-      setLoading(true);
+      if (!cached || force) setLoading(true);
 
       if (quickFilter === "followUpToday") {
         const leadData = await fetchAPI(`/lead/getAll?limit=1000&sortBy=followUpDate&sortOrder=asc`);
@@ -2819,7 +2834,8 @@ const LeadOverview = () => {
           const filtered = allLeads.filter(leadHasActiveFollowUpToday);
           setLeads(filtered);
           setTotalLeads(filtered.length);
-        } else {
+          setCachedEntry(leadsCacheKey, { leads: filtered, totalLeads: filtered.length });
+        } else if (!cached) {
           showSnackbar(leadData.message || "Failed to fetch leads", "error");
           setLeads([]);
           setTotalLeads(0);
@@ -2856,23 +2872,35 @@ const LeadOverview = () => {
       if (data.success) {
         const rows = data.result.leads || [];
         const visibleRows = applyPipelineStageToRows(rows, pipelineStageKey);
+        const total = pipelineStageKey ? visibleRows.length : data.result.pagination?.total || 0;
 
         setLeads(visibleRows);
-        setTotalLeads(pipelineStageKey ? visibleRows.length : data.result.pagination?.total || 0);
-      } else {
+        setTotalLeads(total);
+        setCachedEntry(leadsCacheKey, { leads: visibleRows, totalLeads: total });
+      } else if (!cached) {
         showSnackbar(data.message || "Failed to fetch leads", "error");
       }
     } catch (error) {
-      showSnackbar(error.message || "Failed to fetch leads", "error");
-      setLeads([]);
+      if (!cached) {
+        showSnackbar(error.message || "Failed to fetch leads", "error");
+        setLeads([]);
+      }
     } finally {
       setLoading(false);
     }
-  }, [fetchAPI, page, rowsPerPage, debouncedSearchTerm, statusFilter, quickFilter, sortBy, sortOrder, periodRange, period, showSnackbar]);
+  }, [fetchAPI, leadsCacheKey, page, rowsPerPage, debouncedSearchTerm, statusFilter, quickFilter, sortBy, sortOrder, periodRange, period, showSnackbar]);
 
-  useEffect(() => { fetchLeads(); }, [fetchLeads]);
+  useEffect(() => { fetchLeads(false); }, [fetchLeads]);
 
-  const fetchOverviewStats = useCallback(async () => {
+  const fetchOverviewStats = useCallback(async (forceArg = false) => {
+    const force = forceArg === true;
+    const cached = getCachedEntry("leads:stats");
+    if (cached && !force) {
+      if (cached.data?.overviewStats) setOverviewStats(cached.data.overviewStats);
+      if (cached.data?.todayFollowUpLeads) setTodayFollowUpLeads(cached.data.todayFollowUpLeads);
+      if (!cached.isStale) return;
+    }
+
     try {
       const ts = Date.now();
       const data = await fetchAPI(`/lead/stats?page=1&limit=1&_ts=${ts}`);
@@ -2908,8 +2936,7 @@ const LeadOverview = () => {
           } catch { }
         }
 
-        setTodayFollowUpLeads(followUpLeads);
-        setOverviewStats({
+        const nextOverviewStats = {
           totalLeads: totalStatsLeads,
           activeLeads: stats.activeLeads || 0,
           newLeads: stats.newLeads || stats.activeLeads || 0,
@@ -2917,6 +2944,12 @@ const LeadOverview = () => {
           conversionRate: stats.conversionRate || 0,
           followUpToday,
           pipelineThisQuarter,
+        };
+        setTodayFollowUpLeads(followUpLeads);
+        setOverviewStats(nextOverviewStats);
+        setCachedEntry("leads:stats", {
+          overviewStats: nextOverviewStats,
+          todayFollowUpLeads: followUpLeads,
         });
       }
     } catch {
@@ -2924,51 +2957,75 @@ const LeadOverview = () => {
     }
   }, [fetchAPI]);
 
-  const fetchVisitSummary = useCallback(async () => {
+  const fetchVisitSummary = useCallback(async (forceArg = false) => {
+    const force = forceArg === true;
+    const visitKey = `leads:visitSummary:${periodRange.fromDate || "all"}:${periodRange.toDate || "all"}`;
+    const cached = getCachedEntry(visitKey);
+    if (cached && !force) {
+      if (cached.data) setVisitSummary(cached.data);
+      if (!cached.isStale) return;
+    }
+
     try {
       const params = new URLSearchParams({ page: "1", limit: "1" });
       if (periodRange.fromDate) params.append("fromDate", periodRange.fromDate);
       if (periodRange.toDate) params.append("toDate", periodRange.toDate);
       const data = await fetchAPI(`/lead/visitSummary?${params.toString()}`);
       if (data.success) {
-        setVisitSummary({
+        const nextVisitSummary = {
           totalVisits: data.result?.summary?.totalVisits || 0,
           completedVisits: data.result?.summary?.completedVisits || 0,
           scheduledVisits: data.result?.summary?.scheduledVisits || 0,
-        });
+        };
+        setVisitSummary(nextVisitSummary);
+        setCachedEntry(visitKey, nextVisitSummary);
       }
     } catch {
-      setVisitSummary({ totalVisits: 0, completedVisits: 0, scheduledVisits: 0 });
+      if (!cached) {
+        setVisitSummary({ totalVisits: 0, completedVisits: 0, scheduledVisits: 0 });
+      }
     }
   }, [fetchAPI, periodRange]);
 
   useEffect(() => {
-    fetchOverviewStats();
+    fetchOverviewStats(false);
   }, [fetchOverviewStats]);
 
   // Refresh stats when user returns to this page (e.g. after adding a reminder in LeadDetailsPage)
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
-        fetchOverviewStats();
+        fetchOverviewStats(false);
       }
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
   }, [fetchOverviewStats]);
 
-  // Also refresh stats on every navigation back to this page (React Router SPA navigation)
+  // Also refresh stats on navigation back when dirty/stale
   useEffect(() => {
-    fetchOverviewStats();
+    fetchOverviewStats(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key]);
 
   useEffect(() => {
-    fetchVisitSummary();
+    fetchVisitSummary(false);
   }, [fetchVisitSummary]);
 
-  const handleAssignLead = useCallback(async () => { showSnackbar("Lead assigned successfully", "success"); await fetchLeads(); setSelectedLeads([]); setSelectAll(false); }, [fetchLeads, showSnackbar]);
-  const handleBulkAssign = useCallback(async (assignData) => { showSnackbar(`${assignData.leadIds?.length || 0} leads assigned successfully`, "success"); setSelectedLeads([]); setSelectAll(false); await fetchLeads(); }, [fetchLeads, showSnackbar]);
+  const handleAssignLead = useCallback(async () => {
+    invalidateCachePrefix("leads:");
+    showSnackbar("Lead assigned successfully", "success");
+    await Promise.all([fetchLeads(true), fetchOverviewStats(true)]);
+    setSelectedLeads([]);
+    setSelectAll(false);
+  }, [fetchLeads, fetchOverviewStats, showSnackbar]);
+  const handleBulkAssign = useCallback(async (assignData) => {
+    invalidateCachePrefix("leads:");
+    showSnackbar(`${assignData.leadIds?.length || 0} leads assigned successfully`, "success");
+    setSelectedLeads([]);
+    setSelectAll(false);
+    await Promise.all([fetchLeads(true), fetchOverviewStats(true)]);
+  }, [fetchLeads, fetchOverviewStats, showSnackbar]);
 
   const handleDeleteLeads = useCallback(async () => {
     try {
@@ -2979,33 +3036,39 @@ const LeadOverview = () => {
       for (const leadId of leadsToDelete) {
         await fetchAPI(`/lead/deleteLead/${leadId}`, { method: "DELETE" });
       }
+      invalidateCachePrefix("leads:");
       showSnackbar(`${leadsToDelete.length} lead(s) deleted successfully`, "success");
       setDeleteDialogOpen(false);
       setLeadsToDelete([]);
       setSelectedLeads([]);
       setSelectAll(false);
-      await fetchLeads();
+      await Promise.all([fetchLeads(true), fetchOverviewStats(true)]);
     } catch (error) {
       showSnackbar(error.message || "Failed to delete leads", "error");
     }
-  }, [fetchAPI, fetchLeads, showSnackbar, leadsToDelete]);
+  }, [fetchAPI, fetchLeads, fetchOverviewStats, showSnackbar, leadsToDelete]);
 
   const handleDeleteSingleLead = useCallback(async (leadId) => {
     try {
       if (!leadId) { showSnackbar("Invalid lead ID", "error"); return; }
       const response = await fetchAPI(`/lead/deleteLead/${leadId}`, { method: "DELETE" });
       if (response.success) {
+        invalidateCachePrefix("leads:");
         showSnackbar("Lead deleted successfully", "success");
-        await fetchLeads();
+        await Promise.all([fetchLeads(true), fetchOverviewStats(true)]);
       } else {
         throw new Error(response.message || "Failed to delete lead");
       }
     } catch (error) {
       showSnackbar(error.message || "Failed to delete lead", "error");
     }
-  }, [fetchAPI, fetchLeads, showSnackbar]);
+  }, [fetchAPI, fetchLeads, fetchOverviewStats, showSnackbar]);
 
-  const handleUpdateLead = useCallback(async () => { showSnackbar("Lead updated successfully", "success"); await fetchLeads(); }, [fetchLeads, showSnackbar]);
+  const handleUpdateLead = useCallback(async () => {
+    invalidateCachePrefix("leads:");
+    showSnackbar("Lead updated successfully", "success");
+    await Promise.all([fetchLeads(true), fetchOverviewStats(true)]);
+  }, [fetchLeads, fetchOverviewStats, showSnackbar]);
 
   const handleSelectAll = useCallback((event) => { const isChecked = event.target.checked; setSelectAll(isChecked); setSelectedLeads(isChecked ? leads.map((lead) => lead._id) : []); }, [leads]);
   const handleSelectLead = useCallback((leadId) => setSelectedLeads((prev) => prev.includes(leadId) ? prev.filter((id) => id !== leadId) : [...prev, leadId]), []);
@@ -3140,7 +3203,7 @@ const LeadOverview = () => {
       showSnackbar("Lead converted to project", "success");
       setProjectDialogOpen(false);
       setProjectDialogLead(null);
-      await fetchLeads();
+      await Promise.all([fetchLeads(true), fetchOverviewStats(true)]);
       navigate("/total-visits", {
         state: {
           highlightLeadId: lead._id,
@@ -3153,7 +3216,7 @@ const LeadOverview = () => {
     } finally {
       setProjectDialogSubmitting(false);
     }
-  }, [fetchAPI, fetchLeads, navigate, showSnackbar]);
+  }, [fetchAPI, fetchLeads, fetchOverviewStats, navigate, showSnackbar]);
 
   const handleConvertToMissedLead = useCallback(async (targetLead) => {
     if (!targetLead?._id) return;
@@ -3793,8 +3856,15 @@ const LeadOverview = () => {
                 </Tooltip>
                 <Box sx={{ width: "1px", height: 24, bgcolor: alpha("#64748b", 0.15), mx: 0.5 }} />
                 <Tooltip title="Refresh">
-                  <IconButton size="small" onClick={fetchLeads}
-                    sx={{ width: 34, height: 34, borderRadius: 2, bgcolor: alpha("#64748b", 0.06), border: `0.5px solid ${alpha("#64748b", 0.12)}` }}>
+                  <IconButton
+                    size="small"
+                    onClick={() => {
+                      fetchLeads(true);
+                      fetchOverviewStats(true);
+                      fetchVisitSummary(true);
+                    }}
+                    sx={{ width: 34, height: 34, borderRadius: 2, bgcolor: alpha("#64748b", 0.06), border: `0.5px solid ${alpha("#64748b", 0.12)}` }}
+                  >
                     <Refresh sx={{ fontSize: 18, color: "text.secondary" }} />
                   </IconButton>
                 </Tooltip>

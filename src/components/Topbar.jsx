@@ -50,11 +50,13 @@ import {
   KeyboardArrowDown,
   Business,
   Timer as TimerIcon,
+  AdminPanelSettings as AdminPanelSettingsIcon,
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from "../contexts/AuthContext";
 import { toBackendAssetUrl } from "../utils/backendAssetUrl";
 import { API_BASE_URL } from "../utils/apiConfig";
+import { canReturnToSuperAdmin, returnToSuperAdmin } from "../utils/superAdminSession";
 import sidebarLogoLight from "../assets/sidebar-logo-light.webp";
 import sidebarLogoDark from "../assets/sidebar-logo-dark.webp";
 import themeMoonIcon from "../assets/theme-moon.png";
@@ -939,6 +941,34 @@ const Topbar = ({
 
               {/* Right Section */}
               <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.5, sm: 1 } }}>
+                {canReturnToSuperAdmin(user) && (
+                  <Tooltip title="Exit tenant preview and return to Super Admin" arrow>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      startIcon={<AdminPanelSettingsIcon sx={{ fontSize: 16 }} />}
+                      onClick={returnToSuperAdmin}
+                      sx={{
+                        borderRadius: '10px',
+                        px: { xs: 1.1, sm: 1.5 },
+                        py: 0.55,
+                        fontSize: { xs: '0.72rem', sm: '0.78rem' },
+                        fontWeight: 800,
+                        textTransform: 'none',
+                        color: isDark ? '#38bdf8' : '#0284c7',
+                        borderColor: isDark ? 'rgba(56, 189, 248, 0.4)' : '#7dd3fc',
+                        bgcolor: isDark ? 'rgba(56, 189, 248, 0.1)' : '#f0f9ff',
+                        whiteSpace: 'nowrap',
+                        '&:hover': {
+                          borderColor: '#38bdf8',
+                          bgcolor: isDark ? 'rgba(56, 189, 248, 0.18)' : '#e0f2fe',
+                        },
+                      }}
+                    >
+                      {isMobile ? "Super Admin" : "Back to Super Admin"}
+                    </Button>
+                  </Tooltip>
+                )}
                 {show48HourTimer && (
                   <Tooltip title="Workspace validity expiring soon — click for details" arrow>
                     <Box

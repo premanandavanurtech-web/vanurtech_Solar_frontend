@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import SolarLoader from "../components/SolarLoader";
 import {
   Alert,
   Box,
@@ -4236,9 +4237,11 @@ export const ThreeDDesignDashboard = () => {
       </Paper>
 
       {loading ? (
-        <Stack alignItems="center" sx={{ py: 8 }}>
-          <CircularProgress />
-        </Stack>
+        <SolarLoader
+          label="Loading 3D Solar Designs..."
+          sublabel="Fetching site models & roof layouts"
+          minHeight="320px"
+        />
       ) : filteredDesigns.length ? (
         <Grid container spacing={2}>
           {filteredDesigns.map((lead) => (
@@ -4837,8 +4840,7 @@ export const ThreeDDesignPreview = () => {
   const shareUrl = useMemo(() => {
     if (!modelPoints.length || typeof window === "undefined") return "";
     const encoded = encodeSharePayload(sharePayload);
-    const isLocalhost = typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
-    const shareBaseUrl = PUBLIC_APP_URL || (!isLocalhost && window.location?.origin ? window.location.origin : "https://vanurtech-solar-frontend.vercel.app");
+    const shareBaseUrl = PUBLIC_APP_URL || "https://vanurtech-solar-frontend.vercel.app";
     return encoded
       ? `${shareBaseUrl}${SHARE_ROUTE}?${SHARE_DATA_PARAM}=${encoded}`
       : "";

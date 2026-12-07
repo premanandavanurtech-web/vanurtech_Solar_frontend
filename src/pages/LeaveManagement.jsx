@@ -1,12 +1,11 @@
-// pages/LeaveManagement.jsx (Dark Theme matching exact target screenshot design)
+// pages/LeaveManagement.jsx
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import SolarLoader from "../components/SolarLoader";
 import {
   Alert,
   Box,
   Button,
-  Card,
   Chip,
-  CircularProgress,
   Paper,
   Stack,
   Table,
@@ -17,149 +16,15 @@ import {
   TableRow,
   TextField,
   Typography,
-  alpha,
+  useTheme,
 } from "@mui/material";
 import {
   CheckCircle,
   Cancel,
-  EventBusy,
   Refresh,
   CalendarToday,
 } from "@mui/icons-material";
 import { useAuth } from "../contexts/AuthContext";
-
-const COLOR = {
-  get isDark() {
-    return (localStorage.getItem("appThemeMode") || "dark") === "dark";
-  },
-  get bg() { return this.isDark ? "#060a12" : "#f6f8fc"; },
-  get card() { return this.isDark ? "#0e1424" : "#ffffff"; },
-  get cardHover() { return this.isDark ? "#131b30" : "#f8fafc"; },
-  get cardHeader() { return this.isDark ? "#0b101c" : "#ffffff"; },
-  get tableHead() { return this.isDark ? "#090d18" : "#f8fafc"; },
-  get border() { return this.isDark ? "rgba(255, 255, 255, 0.08)" : "#e2e8f0"; },
-  get text() { return this.isDark ? "#f8fafc" : "#0f172a"; },
-  get textSub() { return this.isDark ? "#cbd5e1" : "#334155"; },
-  get textMuted() { return this.isDark ? "#64748b" : "#64748b"; },
-  blue: "#3b82f6",
-  green: "#10b981",
-  amber: "#f59e0b",
-  red: "#ef4444",
-};
-
-const DEMO_LEAVES = [
-  {
-    _id: "demo1",
-    user: { firstName: "SMRUTI RANJAN", lastName: "JENA", phoneNumber: "9668970773" },
-    startDate: "2026-06-08",
-    endDate: "2026-06-08",
-    totalDays: 1,
-    reason: "Health issues",
-    status: "pending",
-  },
-  {
-    _id: "demo2",
-    user: { firstName: "team", lastName: "demo", phoneNumber: "0019920039" },
-    startDate: "2026-05-27",
-    endDate: "2026-05-27",
-    totalDays: 1,
-    reason: "Jskkz",
-    status: "approved",
-    reviewNote: "-",
-    reviewedBy: { firstName: "360", lastName: "conect" },
-  },
-  {
-    _id: "demo3",
-    user: { firstName: "alisha", lastName: "nayak", phoneNumber: "9939840029" },
-    startDate: "2026-05-26",
-    endDate: "2026-05-26",
-    totalDays: 1,
-    reason: "Bvfdv",
-    status: "pending",
-  },
-  {
-    _id: "demo4",
-    user: { firstName: "KIRTI PRASAD", lastName: "SAHU", phoneNumber: "8018216911" },
-    startDate: "2026-05-20",
-    endDate: "2026-05-20",
-    totalDays: 1,
-    reason: "Exam",
-    status: "pending",
-  },
-  {
-    _id: "demo5",
-    user: { firstName: "TANMAY KUMAR", lastName: "SAHOO", phoneNumber: "9668970772" },
-    startDate: "2026-05-18",
-    endDate: "2026-05-18",
-    totalDays: 1,
-    reason: "For health issue",
-    status: "pending",
-  },
-  {
-    _id: "demo6",
-    user: { firstName: "KIRTI PRASAD", lastName: "SAHU", phoneNumber: "8018216911" },
-    startDate: "2026-05-17",
-    endDate: "2026-05-18",
-    totalDays: 2,
-    reason: "Going for Exam",
-    status: "pending",
-  },
-  {
-    _id: "demo7",
-    user: { firstName: "demo", lastName: "3", phoneNumber: "9939821129" },
-    startDate: "2026-05-15",
-    endDate: "2026-05-15",
-    totalDays: 1,
-    reason: "Personal",
-    status: "approved",
-    reviewNote: "OK",
-    reviewedBy: { firstName: "360", lastName: "conect" },
-  },
-  {
-    _id: "demo8",
-    user: { firstName: "Demo", lastName: "two", phoneNumber: "9910029938" },
-    startDate: "2026-05-13",
-    endDate: "2026-05-13",
-    totalDays: 1,
-    reason: "for going walk",
-    status: "approved",
-    reviewNote: "-",
-    reviewedBy: { firstName: "360", lastName: "conect" },
-  },
-  {
-    _id: "demo9",
-    user: { firstName: "Demo", lastName: "two", phoneNumber: "9910029938" },
-    startDate: "2026-05-13",
-    endDate: "2026-05-13",
-    totalDays: 1,
-    reason: "for health reason",
-    status: "approved",
-    reviewNote: "-",
-    reviewedBy: { firstName: "360", lastName: "conect" },
-  },
-  {
-    _id: "demo10",
-    user: { firstName: "demo", lastName: "one", phoneNumber: "9939849938" },
-    startDate: "2026-05-07",
-    endDate: "2026-05-07",
-    totalDays: 1,
-    reason: "For other work",
-    status: "approved",
-    reviewNote: "ok",
-    reviewedBy: { firstName: "360", lastName: "conect" },
-  },
-  {
-    _id: "demo11",
-    user: { firstName: "demo", lastName: "3", phoneNumber: "9939821129" },
-    startDate: "2026-05-10",
-    endDate: "2026-05-10",
-    totalDays: 1,
-    reason: "Jdidjs",
-    status: "rejected",
-    reviewNote: "-",
-    reviewedBy: { firstName: "360", lastName: "conect" },
-  },
-];
 
 const formatDate = (value) => {
   if (!value) return "-";
@@ -187,7 +52,21 @@ const getUserName = (user) => {
   return name || user?.email || "User";
 };
 
+const MANAGER_ROLES = [
+  "Head_office",
+  "ADMIN",
+  "Admin_panel",
+  "PROJECT_HEAD",
+  "MANAGER",
+  "SUPERVISOR",
+  "ZSM",
+  "ASM",
+  "Incharge",
+];
+
 export default function LeaveManagement() {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
   const { fetchAPI, user } = useAuth();
   const [leaves, setLeaves] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -195,8 +74,31 @@ export default function LeaveManagement() {
   const [error, setError] = useState("");
   const [reviewNotes, setReviewNotes] = useState({});
 
+  const COLOR = useMemo(
+    () => ({
+      bg: isDark ? "#060a12" : "#f6f8fc",
+      card: isDark ? "#0e1424" : "#ffffff",
+      cardHover: isDark ? "#131b30" : "#f8fafc",
+      cardHeader: isDark ? "#0b101c" : "#ffffff",
+      tableHead: isDark ? "#090d18" : "#f8fafc",
+      inputBg: isDark ? "#080c16" : "#f8fafc",
+      inputBorder: isDark ? "rgba(255, 255, 255, 0.14)" : "#cbd5e1",
+      inputHoverBorder: isDark ? "rgba(255, 255, 255, 0.25)" : "#94a3b8",
+      border: isDark ? "rgba(255, 255, 255, 0.08)" : "#e2e8f0",
+      text: isDark ? "#f8fafc" : "#0f172a",
+      textSub: isDark ? "#cbd5e1" : "#334155",
+      textMuted: isDark ? "#94a3b8" : "#64748b",
+      blue: "#3b82f6",
+      blueText: isDark ? "#60a5fa" : "#1d4ed8",
+      greenText: isDark ? "#34d399" : "#047857",
+      amberText: isDark ? "#fbbf24" : "#b45309",
+      redText: isDark ? "#f87171" : "#dc2626",
+    }),
+    [isDark]
+  );
+
   const isManager = useMemo(
-    () => ["ADMIN", "PROJECT_HEAD", "MANAGER", "SUPERVISOR"].includes(user?.role) || true,
+    () => MANAGER_ROLES.includes(String(user?.role || "")),
     [user?.role]
   );
 
@@ -207,38 +109,25 @@ export default function LeaveManagement() {
       const response = await fetchAPI("/leave?limit=300");
       const result = response?.result || response?.data || response;
       const loaded = Array.isArray(result?.leaves) ? result.leaves : [];
-      setLeaves(loaded.length > 0 ? loaded : DEMO_LEAVES);
+      setLeaves(loaded);
     } catch (err) {
-      console.warn("API failed, displaying demo leaves:", err.message);
-      setLeaves(DEMO_LEAVES);
+      setError(err.message || "Failed to load leave requests");
+      setLeaves([]);
     } finally {
       setLoading(false);
     }
   }, [fetchAPI]);
 
   useEffect(() => {
+    setLeaves([]);
+    setReviewNotes({});
     loadLeaves();
-  }, [loadLeaves]);
+  }, [loadLeaves, user?._id]);
 
   const updateStatus = async (leaveId, status) => {
     setSavingId(leaveId);
     setError("");
     try {
-      if (leaveId.startsWith("demo")) {
-        setLeaves((prev) =>
-          prev.map((item) =>
-            item._id === leaveId
-              ? {
-                  ...item,
-                  status,
-                  reviewNote: reviewNotes[leaveId] || "-",
-                  reviewedBy: { firstName: user?.firstName || "360", lastName: user?.lastName || "conect" },
-                }
-              : item
-          )
-        );
-        return;
-      }
       await fetchAPI(`/leave/${leaveId}/status`, {
         method: "PATCH",
         body: JSON.stringify({
@@ -256,7 +145,7 @@ export default function LeaveManagement() {
 
   return (
     <Box sx={{ p: { xs: 2, md: 3 }, bgcolor: COLOR.bg, minHeight: "100vh", color: COLOR.text }}>
-      {/* ── Top Header ── */}
+      {/* Top Header */}
       <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems="center" gap={2} mb={3}>
         <Stack direction="row" spacing={2} alignItems="center">
           <Box
@@ -264,7 +153,7 @@ export default function LeaveManagement() {
               width: 44,
               height: 44,
               borderRadius: "50%",
-              bgcolor: "rgba(59, 130, 246, 0.15)",
+              bgcolor: "rgba(59, 130, 246, 0.14)",
               color: COLOR.blue,
               display: "grid",
               placeItems: "center",
@@ -289,9 +178,9 @@ export default function LeaveManagement() {
           onClick={loadLeaves}
           disabled={loading}
           sx={{
-            color: COLOR.blue,
+            color: COLOR.blueText,
             borderColor: "rgba(59, 130, 246, 0.3)",
-            bgcolor: "rgba(59, 130, 246, 0.08)",
+            bgcolor: isDark ? "rgba(59, 130, 246, 0.08)" : "rgba(59, 130, 246, 0.06)",
             borderRadius: "10px",
             height: 38,
             px: 2,
@@ -311,7 +200,7 @@ export default function LeaveManagement() {
         </Alert>
       )}
 
-      {/* ── Leave Requests Card ── */}
+      {/* Leave Requests Card */}
       <Paper
         elevation={0}
         sx={{
@@ -328,24 +217,22 @@ export default function LeaveManagement() {
           <Chip
             label={`${leaves.length} total`}
             sx={{
-              bgcolor: "rgba(59, 130, 246, 0.2)",
-              color: "#60a5fa",
+              bgcolor: isDark ? "rgba(59, 130, 246, 0.2)" : "rgba(59, 130, 246, 0.1)",
+              color: COLOR.blueText,
               fontWeight: 800,
               fontSize: "0.72rem",
               borderRadius: "999px",
               height: 24,
-              border: "1px solid rgba(59, 130, 246, 0.4)",
+              border: "1px solid rgba(59, 130, 246, 0.32)",
             }}
           />
         </Box>
 
         {loading ? (
-          <Box sx={{ py: 8, display: "grid", placeItems: "center" }}>
-            <CircularProgress size={32} sx={{ color: COLOR.blue }} />
-          </Box>
+          <SolarLoader compact label="Loading leave requests..." minHeight="240px" />
         ) : leaves.length === 0 ? (
           <Box sx={{ py: 8, textAlign: "center" }}>
-            <Typography sx={{ color: COLOR.textMuted }}>No leave requests found.</Typography>
+            <Typography sx={{ color: COLOR.textMuted, fontWeight: 600 }}>No leave requests found.</Typography>
           </Box>
         ) : (
           <TableContainer>
@@ -361,6 +248,7 @@ export default function LeaveManagement() {
                         fontSize: "0.72rem",
                         py: 1.5,
                         borderColor: COLOR.border,
+                        bgcolor: COLOR.tableHead,
                         ...(head === "Action" && { textAlign: "right" }),
                       }}
                     >
@@ -384,7 +272,6 @@ export default function LeaveManagement() {
                         "&:hover": { bgcolor: COLOR.cardHover },
                       }}
                     >
-                      {/* Employee */}
                       <TableCell sx={{ borderColor: COLOR.border, py: 1.75 }}>
                         <Typography fontWeight={800} sx={{ color: COLOR.text, fontSize: "0.85rem", textTransform: "uppercase" }}>
                           {getUserName(leave.user)}
@@ -394,24 +281,20 @@ export default function LeaveManagement() {
                         </Typography>
                       </TableCell>
 
-                      {/* Leave Dates */}
                       <TableCell sx={{ color: COLOR.textSub, fontSize: "0.82rem", fontWeight: 600, borderColor: COLOR.border }}>
                         {formatDateRange(leave.startDate, leave.endDate)}
                       </TableCell>
 
-                      {/* Days */}
                       <TableCell sx={{ color: COLOR.textSub, fontSize: "0.82rem", fontWeight: 700, borderColor: COLOR.border }}>
                         {leave.totalDays}
                       </TableCell>
 
-                      {/* Reason */}
                       <TableCell sx={{ maxWidth: 280, borderColor: COLOR.border }}>
                         <Typography variant="body2" sx={{ color: COLOR.textSub, fontSize: "0.82rem", whiteSpace: "pre-wrap" }}>
                           {leave.reason}
                         </Typography>
                       </TableCell>
 
-                      {/* Status */}
                       <TableCell sx={{ borderColor: COLOR.border }}>
                         <Chip
                           label={leave.status ? leave.status.charAt(0).toUpperCase() + leave.status.slice(1) : "Pending"}
@@ -422,21 +305,20 @@ export default function LeaveManagement() {
                             height: 24,
                             borderRadius: "999px",
                             bgcolor: isApproved
-                              ? "rgba(16, 185, 129, 0.15)"
+                              ? "rgba(16, 185, 129, 0.14)"
                               : isRejected
-                              ? "rgba(239, 68, 68, 0.15)"
-                              : "rgba(245, 158, 11, 0.15)",
-                            color: isApproved ? "#34d399" : isRejected ? "#f87171" : "#fbbf24",
+                              ? "rgba(239, 68, 68, 0.14)"
+                              : "rgba(245, 158, 11, 0.14)",
+                            color: isApproved ? COLOR.greenText : isRejected ? COLOR.redText : COLOR.amberText,
                             border: isApproved
-                              ? "1px solid rgba(16, 185, 129, 0.4)"
+                              ? "1px solid rgba(16, 185, 129, 0.35)"
                               : isRejected
-                              ? "1px solid rgba(239, 68, 68, 0.4)"
-                              : "1px solid rgba(245, 158, 11, 0.4)",
+                              ? "1px solid rgba(239, 68, 68, 0.35)"
+                              : "1px solid rgba(245, 158, 11, 0.35)",
                           }}
                         />
                       </TableCell>
 
-                      {/* Review Note */}
                       <TableCell sx={{ minWidth: 190, borderColor: COLOR.border }}>
                         {isPending && isManager ? (
                           <TextField
@@ -452,13 +334,17 @@ export default function LeaveManagement() {
                             sx={{
                               width: 170,
                               "& .MuiOutlinedInput-root": {
-                                bgcolor: "#080c16",
+                                bgcolor: COLOR.inputBg,
                                 color: COLOR.text,
                                 borderRadius: "8px",
                                 fontSize: "0.78rem",
                                 height: 32,
-                                "& fieldset": { borderColor: "rgba(255, 255, 255, 0.12)" },
-                                "&:hover fieldset": { borderColor: "rgba(255, 255, 255, 0.2)" },
+                                "& fieldset": { borderColor: COLOR.inputBorder },
+                                "&:hover fieldset": { borderColor: COLOR.inputHoverBorder },
+                              },
+                              "& input::placeholder": {
+                                color: COLOR.textMuted,
+                                opacity: 1,
                               },
                             }}
                           />
@@ -469,7 +355,6 @@ export default function LeaveManagement() {
                         )}
                       </TableCell>
 
-                      {/* Action */}
                       {isManager && (
                         <TableCell align="right" sx={{ borderColor: COLOR.border }}>
                           {isPending ? (
@@ -481,7 +366,7 @@ export default function LeaveManagement() {
                                 onClick={() => updateStatus(leave._id, "approved")}
                                 sx={{
                                   bgcolor: "rgba(16, 185, 129, 0.12)",
-                                  color: "#34d399",
+                                  color: COLOR.greenText,
                                   border: "1px solid rgba(16, 185, 129, 0.4)",
                                   borderRadius: "999px",
                                   height: 28,
@@ -489,7 +374,7 @@ export default function LeaveManagement() {
                                   fontSize: "0.72rem",
                                   fontWeight: 800,
                                   textTransform: "none",
-                                  "&:hover": { bgcolor: "rgba(16, 185, 129, 0.25)" },
+                                  "&:hover": { bgcolor: "rgba(16, 185, 129, 0.24)" },
                                 }}
                               >
                                 Approve
@@ -501,7 +386,7 @@ export default function LeaveManagement() {
                                 onClick={() => updateStatus(leave._id, "rejected")}
                                 sx={{
                                   bgcolor: "rgba(239, 68, 68, 0.12)",
-                                  color: "#f87171",
+                                  color: COLOR.redText,
                                   border: "1px solid rgba(239, 68, 68, 0.4)",
                                   borderRadius: "999px",
                                   height: 28,
@@ -509,7 +394,7 @@ export default function LeaveManagement() {
                                   fontSize: "0.72rem",
                                   fontWeight: 800,
                                   textTransform: "none",
-                                  "&:hover": { bgcolor: "rgba(239, 68, 68, 0.25)" },
+                                  "&:hover": { bgcolor: "rgba(239, 68, 68, 0.24)" },
                                 }}
                               >
                                 Reject

@@ -41,6 +41,9 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Autocomplete } from "@react-google-maps/api";
+import { useAuth } from "../contexts/AuthContext";
+import { buildApiUrl } from "../utils/apiConfig";
+import { toBackendAssetUrl } from "../utils/backendAssetUrl";
 
 // Fix default Leaflet icon paths
 delete L.Icon.Default.prototype._getIconUrl;
@@ -49,9 +52,6 @@ L.Icon.Default.mergeOptions({
   iconUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png",
   shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png",
 });
-import { useAuth } from "../contexts/AuthContext";
-import { buildApiUrl } from "../utils/apiConfig";
-import { toBackendAssetUrl } from "../utils/backendAssetUrl";
 
 const PRIMARY = "#e8703a";
 const PRIMARY_DARK = "#d05e2a";
@@ -682,7 +682,7 @@ export default function VisitDetails({ onClose, onSave }) {
     window.addEventListener("themeModeChange", handleTheme);
     return () => window.removeEventListener("themeModeChange", handleTheme);
   }, []);
-  const isDark = theme?.palette?.mode === "dark" || THEME.isDark;
+  const isDark = theme?.palette?.mode === "dark";
   const navigate = useNavigate();
   const locationState = useLocation();
   const { fetchAPI, getUserRole } = useAuth();

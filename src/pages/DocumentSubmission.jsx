@@ -6,6 +6,7 @@ import React, {
   useMemo,
   useRef,
 } from "react";
+import SolarLoader from "../components/SolarLoader";
 import {
   Box,
   Typography,
@@ -3723,7 +3724,7 @@ export default function DocumentSubmissionPage() {
   }
 
   if (loading && documentsData.documents.length === 0) {
-    return <LoadingSkeleton />;
+    return <SolarLoader variant="page" />;
   }
 
   if (error && documentsData.documents.length === 0) {

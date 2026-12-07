@@ -6,6 +6,7 @@ import React, {
   useMemo,
   useRef,
 } from "react";
+import SolarLoader from "../components/SolarLoader";
 import {
   Box,
   Typography,
@@ -3676,7 +3677,7 @@ export default function InstallationPage() {
   }
 
   if (loading && installationData.installations.length === 0) {
-    return <LoadingSkeleton />;
+    return <SolarLoader variant="page" />;
   }
 
   if (error && installationData.installations.length === 0) {

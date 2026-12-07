@@ -79,13 +79,12 @@ const getQuotationMeta = (quotation) => {
 };
 
 const isThemeDark = (theme) => {
-  if (theme?.palette?.mode === "dark") return true;
+  if (theme?.palette?.mode) return theme.palette.mode === "dark";
   if (typeof window === "undefined") return false;
   return (
     document.documentElement.classList.contains("dark") ||
     document.body.classList.contains("dark") ||
-    localStorage.getItem("solar_theme") === "dark" ||
-    localStorage.getItem("theme") === "dark"
+    localStorage.getItem("appThemeMode") === "dark"
   );
 };
 

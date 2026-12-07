@@ -1,5 +1,6 @@
 // components/LeadFunnelDashboard.jsx (Updated with Mobile View)
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import SolarLoader from "../components/SolarLoader";
 import {
   Box,
   Card,
@@ -1241,7 +1242,7 @@ export default function LeadFunnelDashboard() {
 
   // Loading state
   if (loading) {
-    return <LoadingSkeleton />;
+    return <SolarLoader variant="page" />;
   }
 
   // Error state

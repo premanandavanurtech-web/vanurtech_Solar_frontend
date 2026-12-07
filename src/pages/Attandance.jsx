@@ -84,17 +84,6 @@ const STATUS_CONFIG = {
 
 const DOW = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
-const DEMO_FALLBACK_ROWS = [
-  { dateKey: "2026-08-01", dateFormatted: "Aug 01, 2026", punchInTime: "09:08 AM", punchOutTime: "Ongoing", hours: "00:00", status: "Present" },
-  { dateKey: "2026-07-31", dateFormatted: "Jul 31, 2026", punchInTime: "—", punchOutTime: "—", hours: "00:00", status: "Absent" },
-  { dateKey: "2026-07-30", dateFormatted: "Jul 30, 2026", punchInTime: "—", punchOutTime: "—", hours: "00:00", status: "Absent" },
-  { dateKey: "2026-07-29", dateFormatted: "Jul 29, 2026", punchInTime: "—", punchOutTime: "—", hours: "00:00", status: "Absent" },
-  { dateKey: "2026-07-28", dateFormatted: "Jul 28, 2026", punchInTime: "09:45 AM", punchOutTime: "06:44 PM", hours: "07:59", status: "Present" },
-  { dateKey: "2026-07-27", dateFormatted: "Jul 27, 2026", punchInTime: "—", punchOutTime: "—", hours: "00:00", status: "Absent" },
-  { dateKey: "2026-07-26", dateFormatted: "Jul 26, 2026", punchInTime: "—", punchOutTime: "—", hours: "00:00", status: "Absent" },
-  { dateKey: "2026-07-25", dateFormatted: "Jul 25, 2026", punchInTime: "09:49 AM", punchOutTime: "Ongoing", hours: "00:00", status: "Present" },
-];
-
 const fmtDate = (ts) =>
   !ts ? "—" : new Date(ts).toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" });
 
@@ -156,7 +145,7 @@ function useWorkTimer() {
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function Attendance() {
   const theme = useTheme();
-  const isDark = theme.palette.mode === "dark" || COLOR.isDark;
+  const isDark = theme.palette.mode === "dark";
   const navigate = useNavigate();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const { userId: paramUserId } = useParams();

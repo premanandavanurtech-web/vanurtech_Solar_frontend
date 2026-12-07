@@ -1,4 +1,5 @@
 // pages/ExpensesPage.jsx (Updated with Fuel Auto Calculation)
+import SolarLoader from "../components/SolarLoader";
 import React, {
   useState,
   useEffect,
@@ -3212,7 +3213,7 @@ export default function ExpensesPage() {
 
   // Loading state
   if (loading.expenses && expenses.length === 0) {
-    return <LoadingSkeleton />;
+    return <SolarLoader variant="page" />;
   }
 
   return (

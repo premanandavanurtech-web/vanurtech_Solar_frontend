@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import SolarLoader from "../components/SolarLoader";
 import {
   Alert,
   Box,
@@ -409,9 +410,7 @@ export default function HolidayManagement() {
         </Box>
 
         {loading ? (
-          <Box sx={{ py: 8, display: "grid", placeItems: "center" }}>
-            <CircularProgress size={32} sx={{ color: "#1d68f0" }} />
-          </Box>
+          <SolarLoader compact label="Loading holidays..." minHeight="240px" />
         ) : holidays.length === 0 ? (
           <Box
             sx={{

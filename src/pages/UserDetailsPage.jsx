@@ -1,5 +1,6 @@
 // pages/UserDetailsPage.jsx
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import SolarLoader from "../components/SolarLoader";
 import {
   Box,
   Typography,
@@ -4347,12 +4348,7 @@ const UserDetailsPage = () => {
             </Box>
 
             {leavesLoading ? (
-              <Box sx={{ py: 6, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 1.5 }}>
-                <CircularProgress size={32} sx={{ color: "#1d68f0" }} />
-                <Typography variant="body2" sx={{ color: isDark ? "#94a3b8" : "#64748b", fontSize: "0.85rem" }}>
-                  Fetching leave history from database...
-                </Typography>
-              </Box>
+              <SolarLoader compact label="Fetching leave history..." minHeight="200px" />
             ) : filteredLeaves.length === 0 ? (
               <Paper
                 elevation={0}
@@ -5033,12 +5029,7 @@ const UserDetailsPage = () => {
 
             {/* Salary Slips Table / Empty State */}
             {payslipsLoading ? (
-              <Box sx={{ py: 6, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 1.5 }}>
-                <CircularProgress size={32} sx={{ color: "#1d68f0" }} />
-                <Typography variant="body2" sx={{ color: isDark ? "#94a3b8" : "#64748b", fontSize: "0.85rem" }}>
-                  Fetching salary slips from database...
-                </Typography>
-              </Box>
+              <SolarLoader compact label="Fetching salary slips..." minHeight="200px" />
             ) : payslipsData.filter((row) => (row.year === salarySlipYear) || row.month.includes(salarySlipYear)).length === 0 ? (
               <Paper
                 elevation={0}

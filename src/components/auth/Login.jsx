@@ -17,6 +17,7 @@ import {
   LockKeyhole,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
+import { API_ORIGIN } from "../../utils/apiConfig";
 import vanurtechLogo from "../../assets/logo.png";
 
 const SolarLogoIcon = ({ className = "h-10 w-auto" }) => (
@@ -76,6 +77,9 @@ const Login = () => {
         email: rememberedEmail,
       }));
     }
+
+    // Pre-warm backend server (wakes cold Render instance while user types)
+    fetch(`${API_ORIGIN}/health`, { method: "GET", mode: "cors" }).catch(() => {});
   }, []);
 
   const validateEmail = (email) => {
@@ -107,11 +111,16 @@ const Login = () => {
         case ERROR_TYPES.INVALID_PASSWORD:
           errorMessage = "Please enter a valid password (min 6 characters)";
           break;
+        case ERROR_TYPES.NETWORK_ERROR:
+          errorMessage =
+            error.message ||
+            "Backend server is not running or unreachable. Please start the backend server and try again.";
+          break;
         case ERROR_TYPES.UNAUTHORIZED:
-          errorMessage = "Invalid email or password. Please try again.";
+          errorMessage = error.message || "Invalid email or password. Please try again.";
           break;
         case ERROR_TYPES.PERMISSION_DENIED:
-          errorMessage = "You do not have permission to access the system.";
+          errorMessage = error.message || "You do not have permission to access the system.";
           break;
         default:
           errorMessage = error.message || "An error occurred. Please try again.";
@@ -204,20 +213,44 @@ const Login = () => {
 
         setSuccessMessage("Login successful! Redirecting to dashboard...");
 
-        setTimeout(() => {
-          if (normalizedRole === "SUPER_ADMIN") {
-            navigate("/super-admin", { replace: true });
-          } else if (normalizedRole === "INSTALLER") {
-            navigate("/attendance", { replace: true });
-          } else {
-            navigate("/dashboard", { replace: true });
-          }
-        }, 1000);
+        if (normalizedRole === "SUPER_ADMIN") {
+          navigate("/super-admin", { replace: true });
+        } else if (normalizedRole === "INSTALLER") {
+          navigate("/attendance", { replace: true });
+        } else {
+          navigate("/dashboard", { replace: true });
+        }
       } else {
-        handleError({
-          type: ERROR_TYPES.UNAUTHORIZED,
-          message: result?.error || "Invalid email or password",
-        });
+        const errMsg = String(result?.error || "");
+        const isNetworkIssue =
+          Boolean(result?.isNetworkError) ||
+          /failed to fetch|not running|unreachable|networkerror|connection refused|econnrefused|load failed/i.test(
+            errMsg,
+          );
+
+        if (isNetworkIssue) {
+          handleError({
+            type: ERROR_TYPES.NETWORK_ERROR,
+            message:
+              errMsg ||
+              "Backend server is not running or unreachable. Please start the backend server and try again.",
+          });
+        } else if (result?.status === 403) {
+          handleError({
+            type: ERROR_TYPES.PERMISSION_DENIED,
+            message: errMsg || "You do not have permission to access the system.",
+          });
+        } else if (result?.status && result.status >= 500) {
+          handleError({
+            type: ERROR_TYPES.SERVER_ERROR,
+            message: errMsg || "Server error occurred. Please try again.",
+          });
+        } else {
+          handleError({
+            type: ERROR_TYPES.UNAUTHORIZED,
+            message: errMsg || "Invalid email or password. Please try again.",
+          });
+        }
       }
     } catch (err) {
       handleError({

@@ -6,6 +6,7 @@ import React, {
   useMemo,
   useRef,
 } from "react";
+import SolarLoader from "../components/SolarLoader";
 import {
   Box,
   Typography,
@@ -128,6 +129,7 @@ import {
   decorateVisitForDisplay,
   hasVisitSiteSurvey,
 } from "../utils/visitStatus";
+import { getCachedEntry, setCachedEntry } from "../utils/clientCache";
 
 // ========== DESIGN TOKENS ==========
 const PRIMARY = "#0f1f3d";
@@ -1200,12 +1202,13 @@ export default function TotalVisitsPage() {
   const userRole = getUserRole();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
 
+  const initialVisitsCached = getCachedEntry("visits:list:p=All")?.data || null;
   const [period, setPeriod] = useState("All");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialVisitsCached);
   const [error, setError] = useState(null);
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
-  const [allVisits, setAllVisits] = useState([]);
-  const [summary, setSummary] = useState({ overdueVisits: 0, todayVisits: 0, awaitingApproval: 0, unassignedVisits: 0, totalVisits: 0, conversionRate: 0 });
+  const [allVisits, setAllVisits] = useState(() => initialVisitsCached?.visits || []);
+  const [summary, setSummary] = useState(() => initialVisitsCached?.summary || { overdueVisits: 0, todayVisits: 0, awaitingApproval: 0, unassignedVisits: 0, totalVisits: 0, conversionRate: 0 });
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [showFilterPanel, setShowFilterPanel] = useState(false);
@@ -1226,9 +1229,21 @@ export default function TotalVisitsPage() {
 
   const showSnackbar = useCallback((message, severity = "success") => setSnackbar({ open: true, message, severity }), []);
 
-  const fetchVisitsData = useCallback(async () => {
+  const fetchVisitsData = useCallback(async (forceArg = false) => {
+    const force = forceArg === true;
+    const visitCacheKey = `visits:list:p=${period}`;
+    const cached = getCachedEntry(visitCacheKey);
+    if (cached && !force) {
+      setAllVisits(cached.data?.visits || []);
+      setSummary(cached.data?.summary || { overdueVisits: 0, todayVisits: 0, awaitingApproval: 0, unassignedVisits: 0, totalVisits: 0, conversionRate: 0 });
+      setError(null);
+      setLoading(false);
+      if (!cached.isStale) return;
+    }
+
     try {
-      setLoading(true); setError(null);
+      if (!cached || force) setLoading(true);
+      setError(null);
       const params = new URLSearchParams();
       const today = new Date();
       if (period === "Today") { params.append("startDate", format(today, "yyyy-MM-dd")); params.append("endDate", format(today, "yyyy-MM-dd")); }
@@ -1395,17 +1410,21 @@ export default function TotalVisitsPage() {
         const awaitingApproval = visits.filter((v) => (v.visitStatus || "").toLowerCase() === "completed").length;
         const unassignedVisits = visits.filter((v) => !v.assignedUser && !v.assignedManager).length;
 
+        const nextSummary = { overdueVisits, todayVisits, awaitingApproval, unassignedVisits, totalVisits, conversionRate };
         setAllVisits(visits);
-        setSummary({ overdueVisits, todayVisits, awaitingApproval, unassignedVisits, totalVisits, conversionRate });
+        setSummary(nextSummary);
+        setCachedEntry(visitCacheKey, { visits, summary: nextSummary });
       } else {
         throw new Error(response?.message || "Failed to fetch visits");
       }
     } catch (err) {
       console.error("Error fetching visits:", err);
-      setError(err.message || "Network error. Please try again.");
-      showSnackbar(err.message || "Failed to fetch visits data", "error");
-      setAllVisits([]);
-      setSummary({ overdueVisits: 0, todayVisits: 0, awaitingApproval: 0, unassignedVisits: 0, totalVisits: 0, conversionRate: 0 });
+      if (!cached) {
+        setError(err.message || "Network error. Please try again.");
+        showSnackbar(err.message || "Failed to fetch visits data", "error");
+        setAllVisits([]);
+        setSummary({ overdueVisits: 0, todayVisits: 0, awaitingApproval: 0, unassignedVisits: 0, totalVisits: 0, conversionRate: 0 });
+      }
     } finally { setLoading(false); }
   }, [period, fetchAPI, showSnackbar]);
 
@@ -1535,12 +1554,12 @@ export default function TotalVisitsPage() {
       </Box>
     );
   }
-  if (loading && allVisits.length === 0) return <LoadingSkeleton />;
+  if (loading && allVisits.length === 0) return <SolarLoader variant="page" />;
   if (error && allVisits.length === 0) {
     return (
       <Box sx={{ p: 3, maxWidth: 600, mx: "auto" }}>
         <Alert severity="error" sx={{ borderRadius: 3 }}
-          action={<Button color="inherit" size="small" onClick={fetchVisitsData}>Retry</Button>}>
+          action={<Button color="inherit" size="small" onClick={() => fetchVisitsData(true)}>Retry</Button>}>
           <AlertTitle>Error</AlertTitle>{error}
         </Alert>
       </Box>
@@ -1617,7 +1636,7 @@ export default function TotalVisitsPage() {
                   <Badge badgeContent={activeFilterCount} color="error">Filter</Badge>
                 </Button>
               )}
-              <Button variant="contained" startIcon={<Refresh />} onClick={fetchVisitsData} disabled={loading} size={isMobile ? "small" : "medium"}
+              <Button variant="contained" startIcon={<Refresh />} onClick={() => fetchVisitsData(true)} disabled={loading} size={isMobile ? "small" : "medium"}
                 sx={{ bgcolor: "rgba(255,255,255,0.18)", color: "#fff", border: "1px solid rgba(255,255,255,0.25)", borderRadius: "10px", "&:hover": { bgcolor: "rgba(255,255,255,0.28)" } }}>
                 Refresh
               </Button>

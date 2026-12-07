@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import SolarLoader from "../components/SolarLoader";
 import * as XLSX from "xlsx";
 import {
   Box,
@@ -832,11 +833,8 @@ export default function AttendanceHistoryPage() {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={9} align="center" sx={{ py: 6 }}>
-                    <CircularProgress size={32} />
-                    <Typography variant="body2" sx={{ mt: 1.5, color: isDark ? "#94a3b8" : "#64748b" }}>
-                      Loading real attendance records...
-                    </Typography>
+                  <TableCell colSpan={9} align="center" sx={{ py: 3 }}>
+                    <SolarLoader compact label="Loading real attendance records..." minHeight="180px" />
                   </TableCell>
                 </TableRow>
               ) : filteredRows.length === 0 ? (

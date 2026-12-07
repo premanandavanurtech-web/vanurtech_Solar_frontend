@@ -30,6 +30,7 @@ import {
   Search,
 } from "@mui/icons-material";
 import axiosInstance from "../utils/axiosConfig";
+import { useAuth } from "../contexts/AuthContext";
 
 const formatMoney = (value) =>
   `₹${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
@@ -171,6 +172,8 @@ function StatCard({ icon: Icon, value, label, tone = "blue", isDark }) {
 export default function PayrollPayments() {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
+  const { user } = useAuth();
+  const tenantScope = user?.company || user?._id || "";
 
   // Design tokens
   const bgMain = isDark ? "#090d16" : "#f8fafc";
@@ -188,19 +191,29 @@ export default function PayrollPayments() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let active = true;
+    setSummary({});
+    setPayments([]);
     setLoading(true);
     axiosInstance
       .get("/payroll/payments")
       .then(({ data }) => {
+        if (!active) return;
         setSummary(data.result?.summary || {});
         setPayments(data.result?.payments || []);
       })
       .catch(() => {
+        if (!active) return;
         setSummary({});
         setPayments([]);
       })
-      .finally(() => setLoading(false));
-  }, []);
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tenantScope]);
 
   const filtered = useMemo(() => {
     return payments.filter((row) => {

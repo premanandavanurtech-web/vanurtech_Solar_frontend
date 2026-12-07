@@ -6,6 +6,7 @@ import React, {
   useMemo,
   useRef,
 } from "react";
+import SolarLoader from "../components/SolarLoader";
 import {
   Box,
   Typography,
@@ -3139,7 +3140,7 @@ export default function DisbursementPage() {
   }
 
   if (loading && disbursementData.leads.length === 0) {
-    return <LoadingSkeleton />;
+    return <SolarLoader variant="page" />;
   }
 
   if (error && disbursementData.leads.length === 0) {

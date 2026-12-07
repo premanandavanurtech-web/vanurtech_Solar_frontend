@@ -1,8 +1,8 @@
 // components/ProtectedRoute.js
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { CircularProgress, Box } from '@mui/material';
+import SolarLoader from './SolarLoader';
 
 const normalizeRole = (role) => {
   const value = String(role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
@@ -29,31 +29,15 @@ const ProtectedRoute = ({
 }) => {
   const { isAuthenticated, getUserRole, loading } = useAuth();
   const location = useLocation();
-  const [checkingAuth, setCheckingAuth] = useState(true);
 
-  // Use effect to handle async authentication check
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setCheckingAuth(false);
-    }, 100);
-
-    return () => clearTimeout(timer);
-  }, []);
-
-  // Show loading spinner while checking authentication
-  if (loading || checkingAuth) {
+  // Show loading screen while checking authentication
+  if (loading) {
     return (
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          minHeight: '100vh',
-          backgroundColor: '#f5f5f5'
-        }}
-      >
-        <CircularProgress size={60} sx={{ color: '#ff8c00' }} />
-      </Box>
+      <SolarLoader
+        fullScreen
+        label="Preparing Workspace..."
+        sublabel="Verifying your session"
+      />
     );
   }
 

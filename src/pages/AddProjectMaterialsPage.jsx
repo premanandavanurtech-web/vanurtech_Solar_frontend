@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import SolarLoader from "../components/SolarLoader";
 import {
   Box,
   Stack,
@@ -760,12 +761,7 @@ export default function AddProjectMaterialsPage() {
 
         {/* Table Content */}
         {loadingItems ? (
-          <Box sx={{ p: 8, textAlign: "center" }}>
-            <CircularProgress size={36} sx={{ color: PRIMARY_BLUE, mb: 2 }} />
-            <Typography variant="body2" sx={{ color: isDark ? "#94A3B8" : "#64748B", fontWeight: 700 }}>
-              Loading warehouse stock items...
-            </Typography>
-          </Box>
+          <SolarLoader compact label="Loading warehouse stock items..." minHeight="260px" />
         ) : filteredInventoryItems.length === 0 ? (
           <Box sx={{ p: 8, textAlign: "center" }}>
             <Typography variant="h6" fontWeight={800} sx={{ color: isDark ? "#F8FAFC" : "#0F172A", mb: 0.5 }}>

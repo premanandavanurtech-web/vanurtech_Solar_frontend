@@ -1,4 +1,5 @@
 // pages/InputLeadsPage.jsx (Fixed - All bugs resolved)
+import SolarLoader from "../components/SolarLoader";
 import React, {
   useState,
   useRef,
@@ -712,34 +713,7 @@ export default function InputLeadsPage() {
 
   // Loading skeleton
   if (loading) {
-    return (
-      <Box sx={{ p: { xs: 2, sm: 3 } }}>
-        <Grid container spacing={isMobile ? 1.5 : 2} sx={{ mb: 3 }}>
-          {[1, 2, 3, 4].map((item) => (
-            <Grid item xs={6} sm={6} md={3} key={item}>
-              <Skeleton
-                variant="rectangular"
-                height={isMobile ? 90 : 120}
-                sx={{ borderRadius: 3 }}
-              />
-            </Grid>
-          ))}
-        </Grid>
-        {isMobile && (
-          <Skeleton
-            variant="rectangular"
-            height={56}
-            sx={{ borderRadius: 2, mb: 2 }}
-          />
-        )}
-        <Skeleton
-          variant="rectangular"
-          height={isMobile ? 500 : 400}
-          sx={{ borderRadius: 3, mb: 2 }}
-        />
-        <Skeleton variant="rectangular" height={56} sx={{ borderRadius: 2 }} />
-      </Box>
-    );
+    return <SolarLoader variant="page" />;
   }
 
   // Check if user has access to this page

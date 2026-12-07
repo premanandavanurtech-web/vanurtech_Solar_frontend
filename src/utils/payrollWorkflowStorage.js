@@ -180,17 +180,18 @@ export const DEFAULT_HRMS_ROSTER = [
   },
 ];
 
-// Helper to get active configured salary structure for an employee
+// Helper to get active configured salary structure for an employee (scoped per tenant)
 export function getSavedSalaryStructure(emp) {
+  const tenantSuffix = getActiveTenantSuffix();
   let customMap = {};
   try {
-    const raw = localStorage.getItem("SOLAR_CUSTOM_EMP_SALARIES");
+    const raw = localStorage.getItem(`SOLAR_CUSTOM_EMP_SALARIES_${tenantSuffix}`);
     if (raw) customMap = JSON.parse(raw);
   } catch (e) {}
 
   let deptMap = {};
   try {
-    const raw = localStorage.getItem("SOLAR_DEPT_SALARY_TEMPLATES");
+    const raw = localStorage.getItem(`SOLAR_DEPT_SALARY_TEMPLATES_${tenantSuffix}`);
     if (raw) deptMap = JSON.parse(raw);
   } catch (e) {}
 
@@ -249,7 +250,7 @@ export function calculateEmployeePayroll(emp, monthStr = "August 2026") {
 
   // Real Attendance details
   const rawAtt = emp.attendance || {};
-  const absentDays = Math.max(0, Math.min(totalDays, Number(rawAtt.absentDays !== undefined ? rawAtt.absentDays : (emp.name?.includes("incharge demo") ? 1 : 0))));
+  const absentDays = Math.max(0, Math.min(totalDays, Number(rawAtt.absentDays ?? 0)));
   const rawPresent = rawAtt.presentDays !== undefined ? Number(rawAtt.presentDays) : Math.max(0, totalDays - absentDays);
   // Present days can NEVER exceed totalDays or (totalDays - absentDays)
   const presentDays = Math.max(0, Math.min(totalDays - absentDays, rawPresent));
@@ -391,79 +392,22 @@ export function calculateEmployeePayroll(emp, monthStr = "August 2026") {
     };
   }
 
-  // Case C: Standard initial defaults
-  const dept = emp.department || "Incharge";
-  const roleLower = String(emp.role || emp.designation || "").toLowerCase();
-  let basic = 10000;
-  let hra = 2000;
-  let special = 0;
-  let other = 0;
-  let pf = 0;
-  let pt = 0;
-  let tds = 0;
-
-  if (dept === "Manager" || roleLower.includes("manager") || emp.name?.includes("360 Connect")) {
-    basic = 35000;
-    hra = 14000;
-    special = 8000;
-    other = 4000;
-    pf = 4200;
-    pt = 200;
-    tds = 2500;
-  } else if (dept === "Supervisor" || roleLower.includes("supervisor")) {
-    basic = 26000;
-    hra = 10400;
-    special = 4000;
-    other = 2000;
-    pf = 3120;
-    pt = 200;
-    tds = 1200;
-  } else {
-    // Incharge / ZSM / Rahul Roy default: Basic 10,000 + HRA 2,000 = 12,000 Gross / Net
-    basic = 10000;
-    hra = 2000;
-    special = 0;
-    other = 0;
-    pf = 0;
-    pt = 0;
-    tds = 0;
-  }
-
-  const gross = basic + hra + special + other;
-  const perDaySalary = gross / totalDays;
-  const lopAmount = absentDays > 0 ? Math.round(perDaySalary * absentDays * 100) / 100 : 0;
-  const totalDeductions = pf + pt + tds + lopAmount;
-  const netPay = Math.max(0, Math.round((gross - totalDeductions) * 100) / 100);
-
-  const earnings = [
-    { component: "Basic Salary", amount: basic },
-    { component: "House Rent Allowance (HRA)", amount: hra },
-    ...(special > 0 ? [{ component: "Special Allowance", amount: special }] : []),
-    ...(other > 0 ? [{ component: "Other Allowance", amount: other }] : []),
-  ];
-
-  const deductions = [
-    ...(pf > 0 ? [{ component: "Provident Fund (PF)", amount: pf }] : []),
-    ...(pt > 0 ? [{ component: "Professional Tax (PT)", amount: pt }] : []),
-    ...(tds > 0 ? [{ component: "TDS (Income Tax)", amount: tds }] : []),
-    ...(absentDays > 0 ? [{ component: `Loss of Pay (LOP) - ${absentDays} Day${absentDays > 1 ? "s" : ""}`, amount: lopAmount }] : []),
-  ];
-
+  // Case C: No saved salary structure configured yet for this tenant/employee -> return 0
   return {
-    basic,
-    hra,
-    special,
-    otherAllowance: other,
-    gross,
-    pf,
-    pt,
-    tds,
+    basic: 0,
+    hra: 0,
+    special: 0,
+    otherAllowance: 0,
+    gross: 0,
+    pf: 0,
+    pt: 0,
+    tds: 0,
     lopDays: absentDays,
-    lopAmount,
-    deductions: totalDeductions,
-    netPay,
-    earnings,
-    deductionsBreakdown: deductions,
+    lopAmount: 0,
+    deductions: 0,
+    netPay: 0,
+    earnings: [],
+    deductionsBreakdown: [],
     attendance: att,
     payPeriod: periodInfo.payPeriod,
     generatedDate: periodInfo.defaultGeneratedDate,
@@ -471,7 +415,20 @@ export function calculateEmployeePayroll(emp, monthStr = "August 2026") {
 }
 
 // ─── Storage Key Builders ─────────────────────────────────────────────────────
-const getStorageKey = (month) => `SOLAR_PAYROLL_STATE_${String(month || "August 2026").replace(/\s+/g, "_")}`;
+export const getActiveTenantSuffix = () => {
+  try {
+    const rawUser = localStorage.getItem("user");
+    if (!rawUser) return "anon";
+    const parsed = JSON.parse(rawUser);
+    const scopeId = parsed?.company || parsed?._id || parsed?.id;
+    return scopeId ? String(scopeId) : "anon";
+  } catch {
+    return "anon";
+  }
+};
+
+const getStorageKey = (month) =>
+  `SOLAR_PAYROLL_STATE_${getActiveTenantSuffix()}_${String(month || "August 2026").replace(/\s+/g, "_")}`;
 
 // Get monthly payroll state
 export function getMonthlyPayrollState(month = "August 2026", availableUsers = []) {
@@ -542,7 +499,7 @@ export function getMonthlyPayrollState(month = "August 2026", availableUsers = [
   }
 
   // Generate initial un-processed state
-  const baseList = availableUsers.length > 0 ? availableUsers : DEFAULT_HRMS_ROSTER;
+  const baseList = Array.isArray(availableUsers) ? availableUsers : [];
   const initialEmployees = baseList.map((emp) => {
     const calculated = calculateEmployeePayroll(emp, month);
     return {

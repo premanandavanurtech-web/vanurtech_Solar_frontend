@@ -140,6 +140,22 @@ const getAppTheme = (mode = "light") =>
       MuiDrawer: {
         styleOverrides: { paper: { borderRadius: "0 20px 20px 0", borderRight: "none", boxShadow: "4px 0 20px rgba(0,0,0,0.1)", backgroundColor: mode === "dark" ? "#060b13" : "#ffffff" } },
       },
+      MuiMenu: {
+        styleOverrides: {
+          paper: {
+            backgroundColor: mode === "dark" ? "#0e1626" : "#ffffff",
+            border: mode === "dark" ? "1px solid rgba(255, 255, 255, 0.1)" : "1px solid #e2e8f0",
+          },
+        },
+      },
+      MuiDialog: {
+        styleOverrides: {
+          paper: {
+            backgroundColor: mode === "dark" ? "#0e1626" : "#ffffff",
+            backgroundImage: "none",
+          },
+        },
+      },
     },
   });
 

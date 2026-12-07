@@ -1,4 +1,5 @@
 // pages/UserManagement.jsx
+import SolarLoader from "../components/SolarLoader";
 import React, {
   useState,
   useEffect,
@@ -98,6 +99,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "../components/useToast.jsx";
 import AppRolePermissionsModal from "../components/AppRolePermissionsModal.jsx";
+import { getCachedEntry, setCachedEntry, invalidateCachePrefix } from "../utils/clientCache";
 
 const PRIMARY_COLOR = "#0f1f3d";
 const SECONDARY_COLOR = "#1a237e";
@@ -1210,34 +1212,7 @@ const MobileUserCard = ({
 };
 
 // ========== LOADING SKELETON ==========
-const LoadingSkeleton = () => {
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
-  return (
-    <Box sx={{ p: { xs: 2, sm: 3 } }}>
-      <Grid container spacing={isMobile ? 1.5 : 2} sx={{ mb: 3 }}>
-        {[1, 2, 3].map((item) => (
-          <Grid item xs={6} sm={6} md={4} key={item}>
-            <Skeleton
-              variant="rectangular"
-              height={isMobile ? 90 : 120}
-              sx={{ borderRadius: 3 }}
-            />
-          </Grid>
-        ))}
-      </Grid>
-      {isMobile && (
-        <Skeleton variant="rectangular" height={56} sx={{ borderRadius: 2, mb: 2 }} />
-      )}
-      <Skeleton
-        variant="rectangular"
-        height={isMobile ? 500 : 400}
-        sx={{ borderRadius: 3, mb: 2 }}
-      />
-      <Skeleton variant="rectangular" height={56} sx={{ borderRadius: 2 }} />
-    </Box>
-  );
-};
+const LoadingSkeleton = () => <SolarLoader variant="page" kpiCount={3} />;
 
 // ========== EMPTY STATE ==========
 const EmptyState = ({ onClearFilters, hasFilters, canAddUser, onAddUser }) => {
@@ -2595,10 +2570,13 @@ const UserManagement = () => {
   const isDark = theme.palette.mode === "dark";
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
 
+  const initialRole = normalizeRole(currentUser?.role);
+  const initialUsersCached = getCachedEntry(`users:list:r=${initialRole}:s=`)?.data || null;
+
   // State
-  const [users, setUsers] = useState([]);
-  const [filteredUsers, setFilteredUsers] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [users, setUsers] = useState(() => initialUsersCached?.users || []);
+  const [filteredUsers, setFilteredUsers] = useState(() => initialUsersCached?.users || []);
+  const [loading, setLoading] = useState(() => !initialUsersCached);
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(isMobile ? 5 : 10);
   const [searchTerm, setSearchTerm] = useState("");
@@ -2649,7 +2627,7 @@ const UserManagement = () => {
   const [assignLoading, setAssignLoading] = useState(false);
 
   // Statistics
-  const [stats, setStats] = useState({ total: 0, active: 0, inactive: 0 });
+  const [stats, setStats] = useState(() => initialUsersCached?.stats || { total: 0, active: 0, inactive: 0 });
 
   const containerRef = useRef(null);
 
@@ -2693,39 +2671,29 @@ const UserManagement = () => {
     return count;
   }, [searchTerm, roleFilter, statusFilter, period]);
 
-  const DEMO_USERS_FALLBACK = [
-    { _id: "44dd1e", firstName: "rahul", lastName: "roy", email: "rahulr93@gmail.com", phoneNumber: "9938847728", role: "ZSM", status: "active" },
-    { _id: "ca2a8a", firstName: "SMRUTI RANJAN", lastName: "JENA", email: "srjena@scs.com", phoneNumber: "9668970773", role: "Incharge", status: "active" },
-    { _id: "024a80", firstName: "team", lastName: "demo", email: "team@gmail.com", phoneNumber: "0019920039", role: "Incharge", status: "active" },
-    { _id: "aaffcd", firstName: "opearion", lastName: "lead", email: "lead@gmail.com", phoneNumber: "9932201910", role: "ZSM", status: "active" },
-    { _id: "f270c8", firstName: "narayan", lastName: "reddy", email: "reddy@gmail.com", phoneNumber: "9041039924", role: "SUPERVISOR", status: "active" },
-    { _id: "800c4f", firstName: "Soubhagya as", lastName: "Test", email: "sns@scs.com", phoneNumber: "8596963279", role: "Incharge", status: "active" },
-    { _id: "9a6d69", firstName: "PRIYANKA", lastName: "ROUT", email: "priyanka@scs.com", phoneNumber: "9668970774", role: "Incharge", status: "active" },
-    { _id: "7b63da", firstName: "TANMAY KUMAR", lastName: "SAHOO", email: "tanmay@scs.com", phoneNumber: "9668970772", role: "Incharge", status: "active" },
-    { _id: "766bb9", firstName: "MAHESH", lastName: "BARAL", email: "mbaral@scs.com", phoneNumber: "9439298131", role: "Incharge", status: "active" },
-    { _id: "c92552", firstName: "KIRTI PRASAD", lastName: "SAHU", email: "kps@scs.com", phoneNumber: "8018216911", role: "Incharge", status: "active" },
-    { _id: "12ab34", firstName: "SUDHANSHU", lastName: "SEKHAR", email: "sudhanshu@scs.com", phoneNumber: "9876543210", role: "Incharge", status: "active" },
-    { _id: "56cd78", firstName: "DEEPAK", lastName: "KUMAR", email: "deepak@scs.com", phoneNumber: "9876543211", role: "Incharge", status: "active" },
-    { _id: "90ef12", firstName: "RAJESH", lastName: "SAHOO", email: "rajesh@scs.com", phoneNumber: "9876543212", role: "SUPERVISOR", status: "active" },
-    { _id: "34gh56", firstName: "AMIT", lastName: "PANDA", email: "amit@scs.com", phoneNumber: "9876543213", role: "Incharge", status: "active" },
-    { _id: "78ij90", firstName: "MANOJ", lastName: "NAYAK", email: "manoj@scs.com", phoneNumber: "9876543214", role: "Incharge", status: "active" },
-    { _id: "12kl34", firstName: "PRADEEP", lastName: "MISHRA", email: "pradeep@scs.com", phoneNumber: "9876543215", role: "Incharge", status: "active" },
-  ];
+  const currentTenantScope = currentUser?.company || currentUser?._id || "";
+  const prevTenantScopeRef = useRef(currentTenantScope);
+  const usersCacheKey = `users:list:r=${userRole}:s=${searchTerm}`;
 
-  // â”€â”€ Fetch users â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // ── Fetch users ──────────────────────────────────────────────────────────────
-  const fetchUsers = useCallback(async () => {
+  const fetchUsers = useCallback(async (forceArg = false) => {
+    const force = forceArg === true;
+    const cached = getCachedEntry(usersCacheKey);
+    if (cached && !force) {
+      setUsers(cached.data?.users || []);
+      setStats(cached.data?.stats || { total: 0, active: 0, inactive: 0 });
+      setLoading(false);
+      if (!cached.isStale) return;
+    }
+
     try {
-      setLoading(true);
+      if (!cached || force) setLoading(true);
       const params = new URLSearchParams({ page: "1", limit: "100" });
       if (searchTerm) params.append("search", searchTerm);
 
       const data = await safeFetchAPI(`/user/getAllUsers?${params.toString()}`);
 
       if (data.type === "PERMISSION_DENIED") {
-        setUsers(DEMO_USERS_FALLBACK);
-        setFilteredUsers(DEMO_USERS_FALLBACK);
-        setStats({ total: 16, active: 16, inactive: 0 });
         setUsers([]);
         setFilteredUsers([]);
         setStats({ total: 0, active: 0, inactive: 0 });
@@ -2745,31 +2713,35 @@ const UserManagement = () => {
           fetchedUsers = fetchedUsers.filter((u) => normalizeRole(u.role) === "Incharge");
         }
 
-        if (!fetchedUsers || fetchedUsers.length === 0) {
-          fetchedUsers = DEMO_USERS_FALLBACK;
-        }
-
-        setUsers(fetchedUsers);
         const total = fetchedUsers.length;
         const active = fetchedUsers.filter((u) => u.status === "active").length;
         const inactive = fetchedUsers.filter((u) => u.status === "inactive").length;
-        setStats({ total, active, inactive });
-      } else {
-        setUsers(DEMO_USERS_FALLBACK);
-        setStats({ total: 16, active: 16, inactive: 0 });
+        const nextStats = { total, active, inactive };
+        setUsers(fetchedUsers);
+        setStats(nextStats);
+        setCachedEntry(usersCacheKey, { users: fetchedUsers, stats: nextStats });
+      } else if (!cached) {
         setUsers([]);
         setStats({ total: 0, active: 0, inactive: 0 });
       }
     } catch (error) {
       console.error("Error fetching users:", error);
-      setUsers(DEMO_USERS_FALLBACK);
-      setStats({ total: 16, active: 16, inactive: 0 });
-      setUsers([]);
-      setStats({ total: 0, active: 0, inactive: 0 });
+      if (!cached) {
+        setUsers([]);
+        setStats({ total: 0, active: 0, inactive: 0 });
+      }
     } finally {
       setLoading(false);
     }
-  }, [safeFetchAPI, searchTerm, userRole]);
+  }, [safeFetchAPI, searchTerm, userRole, usersCacheKey]);
+
+  useEffect(() => {
+    if (prevTenantScopeRef.current === currentTenantScope) return;
+    prevTenantScopeRef.current = currentTenantScope;
+    setUsers([]);
+    setFilteredUsers([]);
+    setStats({ total: 0, active: 0, inactive: 0 });
+  }, [currentTenantScope]);
 
   // â”€â”€ Fetch managers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const fetchManagers = useCallback(async () => {
@@ -2814,7 +2786,7 @@ const UserManagement = () => {
   }, [safeFetchAPI, userRole, currentUser?._id]);
 
   // Initial fetch
-  useEffect(() => { fetchUsers(); }, [fetchUsers]);
+  useEffect(() => { fetchUsers(); }, [fetchUsers, currentTenantScope]);
 
   // Fetch managers when assign dialog opens
   useEffect(() => {
@@ -3182,7 +3154,10 @@ const UserManagement = () => {
             <Button
               variant="outlined"
               startIcon={<Refresh sx={{ fontSize: 16 }} />}
-              onClick={fetchUsers}
+              onClick={() => {
+                invalidateCachePrefix("users:");
+                fetchUsers(true);
+              }}
               disabled={loading}
               sx={{
                 color: isDark ? "#60a5fa" : "#3b82f6",
@@ -3740,9 +3715,7 @@ const UserManagement = () => {
           // Mobile Card View
           <Box sx={{ p: { xs: 2, sm: 3 } }}>
             {loading ? (
-              <Box display="flex" justifyContent="center" py={4}>
-                <CircularProgress />
-              </Box>
+              <SolarLoader compact label="Loading employees..." minHeight="220px" />
             ) : filteredUsers.length === 0 ? (
               <EmptyState
                 onClearFilters={handleClearFilters}

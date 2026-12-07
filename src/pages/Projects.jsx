@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import SolarLoader from "../components/SolarLoader";
 import {
   Alert,
   alpha,
@@ -81,6 +82,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { getProjectStage } from "../utils/projectStage";
 import { getAcceptedOrLatestQuotation } from "../utils/quotationStorage";
+import { getCachedEntry, setCachedEntry } from "../utils/clientCache";
 
 // ── Design tokens ──────────────────────────────────────────────
 const NAVY     = "#1e3a5f";
@@ -1036,8 +1038,9 @@ function Projects() {
   const navigate     = useNavigate();
   const location     = useLocation();
 
-  const [projects,         setProjects]         = useState([]);
-  const [loading,          setLoading]          = useState(true);
+  const initialProjectsCached = getCachedEntry("projects:all")?.data || null;
+  const [projects,         setProjects]         = useState(() => initialProjectsCached || []);
+  const [loading,          setLoading]          = useState(() => !initialProjectsCached);
   const [viewMode,         setViewMode]         = useState("table");
   const [searchTerm,       setSearchTerm]       = useState("");
   const [selectedStage,    setSelectedStage]    = useState("all");
@@ -1051,9 +1054,17 @@ function Projects() {
   const [highlightId,      setHighlightId]      = useState(null);
   const [snackbar,         setSnackbar]         = useState({ open: false, message: "", severity: "success" });
 
-  const fetchProjects = useCallback(async () => {
+  const fetchProjects = useCallback(async (forceArg = false) => {
+    const force = forceArg === true;
+    const cached = getCachedEntry("projects:all");
+    if (cached && !force) {
+      setProjects(cached.data || []);
+      setLoading(false);
+      if (!cached.isStale) return;
+    }
+
     try {
-      setLoading(true);
+      if (!cached || force) setLoading(true);
       const [leadResult, worksheetResult] = await Promise.allSettled([
         fetchAPI("/lead/getAll?isProject=true&limit=500&sortBy=projectConvertedAt&sortOrder=desc"),
         fetchAPI("/installer-worksheets?limit=500"),
@@ -1074,14 +1085,17 @@ function Projects() {
         return getProjectSortTime(b) - getProjectSortTime(a);
       });
       setProjects(combined);
+      setCachedEntry("projects:all", combined);
     } catch (err) {
-      setSnackbar({ open: true, message: err.message || "Failed to load projects", severity: "error" });
+      if (!cached) {
+        setSnackbar({ open: true, message: err.message || "Failed to load projects", severity: "error" });
+      }
     } finally {
       setLoading(false);
     }
   }, [fetchAPI]);
 
-  useEffect(() => { fetchProjects(); }, [fetchProjects]);
+  useEffect(() => { fetchProjects(false); }, [fetchProjects]);
 
   useEffect(() => {
     const nextStage = location.state?.stageFilter;
@@ -1659,7 +1673,13 @@ function Projects() {
         </Stack>
 
         {/* Loading */}
-        {loading && <LinearProgress sx={{ "& .MuiLinearProgress-bar": { bgcolor: NAVY } }} />}
+        {loading && (
+          <SolarLoader
+            label="Loading Solar Projects..."
+            sublabel="Syncing installation stages & timelines"
+            minHeight="380px"
+          />
+        )}
 
         {/* Kanban */}
         {!loading && viewMode === "kanban" && (

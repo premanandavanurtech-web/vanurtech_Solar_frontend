@@ -87,7 +87,10 @@ import axiosInstance from "../utils/axiosConfig";
 import { toast } from "../components/useToast.jsx";
 import { useAuth } from "../contexts/AuthContext";
 import { toBackendAssetUrl } from "../utils/backendAssetUrl";
+import { getSuperAdminBackup, saveSuperAdminBackup } from "../utils/superAdminSession";
+import { clearClientCache } from "../utils/clientCache";
 import orgBannerSolar from "../assets/org-banner-solar.jpg";
+import SolarLoader from "../components/SolarLoader";
 
 export default function SuperAdminDashboard() {
   const theme = useTheme();
@@ -117,6 +120,7 @@ export default function SuperAdminDashboard() {
   });
   const [companies, setCompanies] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [openingWebsiteId, setOpeningWebsiteId] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTab, setSelectedTab] = useState("all");
   const [planFilter, setPlanFilter] = useState("all");
@@ -563,6 +567,63 @@ export default function SuperAdminDashboard() {
       toast.error(err.response?.data?.message || "Failed to reset password");
     } finally {
       setResetting(false);
+    }
+  };
+
+  // ─── Open Organization Website (Impersonate Admin) ──────────────────
+  const handleOpenWebsite = async (comp) => {
+    if (!comp?._id) return;
+    // Open tab synchronously so popup blocker does not block async redirect
+    const adminTab = window.open("about:blank", "_blank");
+    try {
+      setOpeningWebsiteId(comp._id);
+      const res = await axiosInstance.post(`/super-admin/companies/${comp._id}/impersonate`);
+      const payload = res.data?.result || res.data?.data || res.data;
+      const impToken = payload?.token;
+      const impRefresh = payload?.refreshToken;
+      const impUser = payload?.user;
+
+      if (!impToken || !impUser) {
+        throw new Error("Could not initialize admin session.");
+      }
+
+            const existingBackup = getSuperAdminBackup();
+            if(existingBackup) {
+              saveSuperAdminBackup(existingBackup, adminTab);
+            } else if(isSuperAdmin) {
+              const storedUser = JSON.parse(localStorage.getItem("user") || "null");
+              saveSuperAdminBackup(
+                {
+                  token: localStorage.getItem("token"),
+                  refreshToken: localStorage.getItem("refreshToken"),
+              user: storedUser || user,
+          },
+            adminTab
+        );
+      }
+
+      const normalizedAdminUser = {
+        ...impUser,
+        role: "ADMIN",
+        impersonatedBySuperAdmin: true,
+      };
+
+      clearClientCache();
+      localStorage.setItem("token", impToken);
+      if (impRefresh) localStorage.setItem("refreshToken", impRefresh);
+      localStorage.setItem("user", JSON.stringify(normalizedAdminUser));
+
+      if (adminTab && !adminTab.closed) {
+        adminTab.location.href = "/dashboard";
+      } else {
+        window.location.href = "/dashboard";
+      }
+    } catch (err) {
+      if (adminTab && !adminTab.closed) adminTab.close();
+      console.error("Failed to open organization website:", err);
+      toast.error(err.response?.data?.message || err.message || "Failed to open organization website");
+    } finally {
+      setOpeningWebsiteId(null);
     }
   };
 
@@ -1821,14 +1882,12 @@ export default function SuperAdminDashboard() {
             minHeight: "calc(100vh - 72px)",
             bgcolor: isDark ? "#060b13" : "#f1f5f9",
             p: 4,
-            textAlign: "center",
-            py: 16,
           }}
         >
-          <CircularProgress size={42} thickness={4} sx={{ color: "#38bdf8" }} />
-          <Typography variant="body1" fontWeight={700} sx={{ mt: 2, color: isDark ? "#94a3b8" : "#64748b" }}>
-            Loading Organization Workspace...
-          </Typography>
+          <SolarLoader
+            label="Loading Organization Workspace..."
+            sublabel="Fetching tenant configuration & credentials"
+          />
         </Box>
       );
     }
@@ -1961,6 +2020,28 @@ export default function SuperAdminDashboard() {
 
             {/* Header Right Action Buttons */}
             <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: "wrap", gap: 1 }}>
+              <Button
+                variant="contained"
+                size="small"
+                disabled={openingWebsiteId === selectedOrg._id}
+                startIcon={<OpenInNew sx={{ fontSize: 15 }} />}
+                onClick={() => handleOpenWebsite(selectedOrg)}
+                sx={{
+                  borderRadius: "10px",
+                  px: 1.8,
+                  fontWeight: 800,
+                  fontSize: "0.8rem",
+                  textTransform: "none",
+                  background: "linear-gradient(135deg, #0284c7 0%, #2563eb 100%)",
+                  color: "#ffffff",
+                  boxShadow: "0 4px 12px rgba(37, 99, 235, 0.35)",
+                  "&:hover": {
+                    background: "linear-gradient(135deg, #0369a1 0%, #1d4ed8 100%)",
+                  },
+                }}
+              >
+                {openingWebsiteId === selectedOrg._id ? "Opening..." : "Open Website"}
+              </Button>
               <Button
                 variant="outlined"
                 size="small"
@@ -2306,7 +2387,7 @@ export default function SuperAdminDashboard() {
                   </Typography>
                 </Stack>
                 <Typography variant="h6" fontWeight={800} sx={{ color: isDark ? "#f8fafc" : "#0f172a" }}>
-                  {selectedOrg.staffCount || 0} Staff Members
+                  {selectedOrg.staffCount ?? selectedOrg.totalStaff ?? 0} Staff Members
                 </Typography>
                 <Typography variant="caption" sx={{ color: isDark ? "#64748b" : "#94a3b8", display: "block", mt: 0.5 }}>
                   Multi-tenant isolated team
@@ -2655,6 +2736,27 @@ export default function SuperAdminDashboard() {
                 <Stack spacing={1.5}>
                   <Button
                     fullWidth
+                    variant="contained"
+                    disabled={openingWebsiteId === selectedOrg._id}
+                    startIcon={<OpenInNew />}
+                    onClick={() => handleOpenWebsite(selectedOrg)}
+                    sx={{
+                      borderRadius: "10px",
+                      py: 1,
+                      fontWeight: 800,
+                      textTransform: "none",
+                      background: "linear-gradient(135deg, #0284c7 0%, #2563eb 100%)",
+                      color: "#ffffff",
+                      "&:hover": {
+                        background: "linear-gradient(135deg, #0369a1 0%, #1d4ed8 100%)",
+                      },
+                    }}
+                  >
+                    {openingWebsiteId === selectedOrg._id ? "Opening Admin Portal..." : "Open Website"}
+                  </Button>
+
+                  <Button
+                    fullWidth
                     variant="outlined"
                     startIcon={<Edit />}
                     onClick={() => openEditModal(selectedOrg)}
@@ -2949,7 +3051,7 @@ export default function SuperAdminDashboard() {
             </Stack>
 
             <Typography variant="h3" fontWeight={900} sx={{ color: "#10b981", mt: 1, letterSpacing: "-0.03em" }}>
-              {stats.activeCompanies}
+              {stats.totalAdmins}
             </Typography>
 
             <Typography variant="caption" sx={{ color: isDark ? "#6ee7b7" : "#059669", fontWeight: 700, mt: 1.2, display: "block" }}>
@@ -3294,12 +3396,7 @@ export default function SuperAdminDashboard() {
 
       {/* ─── Main Content ────────────────────────────────────────────────────── */}
       {loading ? (
-        <Box sx={{ py: 14, textAlign: "center" }}>
-          <CircularProgress size={40} thickness={4} sx={{ color: "#38bdf8" }} />
-          <Typography variant="body2" fontWeight={700} sx={{ mt: 2, color: isDark ? "#94a3b8" : "#64748b" }}>
-            Querying Tenant Organizations...
-          </Typography>
-        </Box>
+        <SolarLoader variant="orgs" />
       ) : filteredCompanies.length === 0 ? (
         /* ═══════════════ PREMIUM EMPTY STATE ONBOARDING ═══════════════ */
         <Box
@@ -3724,7 +3821,7 @@ export default function SuperAdminDashboard() {
                     <Stack direction="row" spacing={0.8} alignItems="center">
                       <PeopleAlt sx={{ fontSize: 14, color: "#818cf8" }} />
                       <Typography variant="caption" fontWeight={700} sx={{ color: isDark ? "#94a3b8" : "#64748b", fontSize: "0.76rem" }}>
-                        {comp.staffCount || 0} Members
+                        {comp.staffCount ?? comp.totalStaff ?? 0} Members
                       </Typography>
                     </Stack>
                     <Stack direction="row" spacing={0.8} alignItems="center">
@@ -3953,7 +4050,7 @@ export default function SuperAdminDashboard() {
                       {/* Staff */}
                       <TableCell>
                         <Typography variant="body2" fontWeight={700} sx={{ color: "#818cf8" }}>
-                          {comp.staffCount || 0} Members
+                          {comp.staffCount ?? comp.totalStaff ?? 0} Members
                         </Typography>
                       </TableCell>
 

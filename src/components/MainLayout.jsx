@@ -18,6 +18,7 @@ import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
 import { useAuth } from "../contexts/AuthContext";
 import axiosInstance from "../utils/axiosConfig";
+import { canReturnToSuperAdmin, returnToSuperAdmin } from "../utils/superAdminSession";
 import '../MainLayout.css';
 
 const MainLayout = ({ children }) => {
@@ -427,6 +428,22 @@ const MainLayout = ({ children }) => {
               >
                 Sign Out
               </Button>
+              {canReturnToSuperAdmin(user) && (
+                <Button
+                  variant="contained"
+                  onClick={returnToSuperAdmin}
+                  sx={{
+                    borderRadius: "10px",
+                    textTransform: "none",
+                    fontWeight: 700,
+                    px: 2.5,
+                    bgcolor: "#6366f1",
+                    "&:hover": { bgcolor: "#4f46e5" },
+                  }}
+                >
+                  Back to Super Admin
+                </Button>
+              )}
             </Stack>
           </DialogContent>
         </Dialog>

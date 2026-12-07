@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import SolarLoader from "../components/SolarLoader";
 import {
   Alert,
   Autocomplete,
@@ -8402,11 +8403,11 @@ function ProjectDetails() {
 
   if (loading && !project) {
     return (
-      <Box sx={{ p: { xs: 1.5, md: 3 }, bgcolor: isDark ? "#050811" : SURFACE }}>
-        <Skeleton variant="rounded" height={90} sx={{ mb: 2, borderRadius: RADIUS }} />
-        <Skeleton variant="rounded" height={120} sx={{ mb: 2, borderRadius: RADIUS }} />
-        <Skeleton variant="rounded" height={260} sx={{ borderRadius: RADIUS }} />
-      </Box>
+      <SolarLoader
+        label="Loading Project Workspace..."
+        sublabel="Fetching milestones, materials & documents"
+        minHeight="70vh"
+      />
     );
   }
 

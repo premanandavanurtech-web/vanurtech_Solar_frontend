@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import SolarLoader from "../components/SolarLoader";
 import {
   Alert,
   alpha,
@@ -1853,6 +1854,7 @@ const SiteSurveyAddressCard = ({ siteSurveyRecord, leadDetails, onOpenMap }) => 
 
 // ─── Component ────────────────────────────────────────────────────────────────
 export default function LeadDetailsPage() {
+  useTheme();
   const { leadId }       = useParams();
   const navigate         = useNavigate();
   const location         = useLocation();
@@ -5538,11 +5540,12 @@ export default function LeadDetailsPage() {
 
   // ── Loading / Error states ──────────────────────────────────────────────────
   if (loading) return (
-    <Box sx={{ minHeight: "70vh", display: "grid", placeItems: "center", bgcolor: TOKEN.surfaceAlt }}>
-      <Stack spacing={2} alignItems="center">
-        <CircularProgress sx={{ color: TOKEN.primary }} thickness={3} size={38} />
-        <Typography variant="body2" sx={{ color: TOKEN.textMuted, fontWeight: 500 }}>Loading lead details…</Typography>
-      </Stack>
+    <Box sx={{ minHeight: "70vh", bgcolor: TOKEN.surfaceAlt }}>
+      <SolarLoader
+        label="Loading Lead Details..."
+        sublabel="Fetching timeline, site visits & documents"
+        minHeight="70vh"
+      />
     </Box>
   );
 

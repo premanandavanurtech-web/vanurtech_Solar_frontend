@@ -65,6 +65,8 @@ import {
 } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
 import axiosInstance from "../utils/axiosConfig";
+import { useAuth } from "../contexts/AuthContext";
+import { getActiveTenantSuffix } from "../utils/payrollWorkflowStorage";
 import { toast } from "../components/useToast.jsx";
 
 // ─── Helper for Rich Component Visuals (Icons, Colors, Descriptions) ─────────
@@ -153,158 +155,10 @@ const getComponentVisualDetails = (componentName, category = "earning") => {
   };
 };
 
-// ─── Initial Real Solar Employees Data ───────────────────────────────────────
-const SAMPLE_EMPLOYEES = [
-  // ── INCHARGE ──
-  {
-    id: "I0018",
-    name: "ABHILASH SAMAL",
-    empId: "I0018",
-    department: "Incharge",
-    designation: "Incharge",
-    effectiveFrom: "2026-08-01",
-    initials: "AS",
-    avatarBg: "#dbeafe",
-    avatarColor: "#1d4ed8",
-  },
-  {
-    id: "I0017",
-    name: "SUBHARANJAN ROUTRAY",
-    empId: "I0017",
-    department: "Incharge",
-    designation: "Incharge",
-    effectiveFrom: "2026-08-01",
-    initials: "SR",
-    avatarBg: "#e2e8f0",
-    avatarColor: "#475569",
-  },
-  {
-    id: "I0016",
-    name: "DIPUN SAHOO",
-    empId: "I0016",
-    department: "Incharge",
-    designation: "Incharge",
-    effectiveFrom: "2026-08-01",
-    initials: "DS",
-    avatarBg: "#dcfce7",
-    avatarColor: "#15803d",
-  },
-  {
-    id: "I0015",
-    name: "DEEPAK SAHOO",
-    empId: "I0015",
-    department: "Incharge",
-    designation: "Incharge",
-    effectiveFrom: "2026-08-01",
-    initials: "DS",
-    avatarBg: "#fef3c7",
-    avatarColor: "#b45309",
-  },
-  {
-    id: "I0014",
-    name: "PRADIPTA PRADHAN",
-    empId: "I0014",
-    department: "Incharge",
-    designation: "Incharge",
-    effectiveFrom: "2026-08-01",
-    initials: "PP",
-    avatarBg: "#ccfbf1",
-    avatarColor: "#0f766e",
-  },
-  {
-    id: "I0013",
-    name: "MANAS RANJAN",
-    empId: "I0013",
-    department: "Incharge",
-    designation: "Incharge",
-    effectiveFrom: "2026-08-01",
-    initials: "MR",
-    avatarBg: "#e0e7ff",
-    avatarColor: "#4338ca",
-  },
-  // ── SUPERVISOR ──
-  {
-    id: "S0012",
-    name: "SANJAY KUMAR",
-    empId: "S0012",
-    department: "Supervisor",
-    designation: "Supervisor",
-    effectiveFrom: "2026-08-01",
-    initials: "SK",
-    avatarBg: "#f3e8ff",
-    avatarColor: "#7e22ce",
-  },
-  {
-    id: "S0011",
-    name: "RASHMI RANJAN",
-    empId: "S0011",
-    department: "Supervisor",
-    designation: "Supervisor",
-    effectiveFrom: "2026-08-01",
-    initials: "RR",
-    avatarBg: "#ffedd5",
-    avatarColor: "#c2410c",
-  },
-  {
-    id: "S0010",
-    name: "AMIT PATEL",
-    empId: "S0010",
-    department: "Supervisor",
-    designation: "Supervisor",
-    effectiveFrom: "2026-08-01",
-    initials: "AP",
-    avatarBg: "#ecfdf5",
-    avatarColor: "#047857",
-  },
-  {
-    id: "S0009",
-    name: "BIKASH NAYAK",
-    empId: "S0009",
-    department: "Supervisor",
-    designation: "Supervisor",
-    effectiveFrom: "2026-08-01",
-    initials: "BN",
-    avatarBg: "#fdf2f8",
-    avatarColor: "#be185d",
-  },
-  // ── MANAGER ──
-  {
-    id: "E0001",
-    name: "SOUMYA RANJAN",
-    empId: "E0001",
-    department: "Manager",
-    designation: "Manager",
-    effectiveFrom: "2026-08-01",
-    initials: "SR",
-    avatarBg: "#fee2e2",
-    avatarColor: "#b91c1c",
-  },
-  {
-    id: "M0002",
-    name: "RAJESH TRIPATHY",
-    empId: "M0002",
-    department: "Manager",
-    designation: "Operations Manager",
-    effectiveFrom: "2026-08-01",
-    initials: "RT",
-    avatarBg: "#fef9c3",
-    avatarColor: "#a16207",
-  },
-  {
-    id: "M0003",
-    name: "PRIYABRATA DASH",
-    empId: "M0003",
-    department: "Manager",
-    designation: "Project Head",
-    effectiveFrom: "2026-08-01",
-    initials: "PD",
-    avatarBg: "#eff6ff",
-    avatarColor: "#1e40af",
-  },
-];
+// ─── Empty & Recommended Role Salary Templates ────────────────────────────────
+const EMPTY_TEMPLATE = { earnings: [], deductions: [] };
 
-// ─── Role / Department Specific Salary Templates ─────────────────────────────
-const INITIAL_DEPARTMENT_TEMPLATES = {
+const RECOMMENDED_DEPARTMENT_TEMPLATES = {
   "Incharge": {
     earnings: [
       { id: 1, component: "Basic Salary", type: "Fixed", calculation: "Fixed Amount", amount: 22000 },
@@ -357,6 +211,24 @@ const DEPARTMENTS = [
 
 const ALL_DESIGNATIONS = ["Incharge", "Supervisor", "Manager"];
 
+const isTopAdminAccount = (role) =>
+  ["head_office", "admin_panel", "admin", "super_admin", "superadmin"].includes(
+    String(role || "").trim().toLowerCase().replace(/[\s-]+/g, "_")
+  );
+
+const getDeptTemplatesKey = (scope) => `SOLAR_DEPT_SALARY_TEMPLATES_${scope || getActiveTenantSuffix()}`;
+const getCustomSalariesKey = (scope) => `SOLAR_CUSTOM_EMP_SALARIES_${scope || getActiveTenantSuffix()}`;
+const getSalaryHistoryKey = (scope) => `SOLAR_SALARY_HISTORY_${scope || getActiveTenantSuffix()}`;
+
+const readStoredJson = (key, fallback) => {
+  try {
+    const saved = localStorage.getItem(key);
+    return saved ? JSON.parse(saved) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
 // Helper to normalize user role
 const normalizeCompanyRole = (rawRole) => {
   const r = String(rawRole || "").trim().toLowerCase();
@@ -370,38 +242,37 @@ export default function Salaries() {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const tenantScope = user?.company || user?._id || user?.id || getActiveTenantSuffix();
 
   // ─── Mode: "department" (Default & Simple) vs "employee" (Custom Override) ──
   const [viewMode, setViewMode] = useState("department"); // "department" | "employee"
 
   // ─── State ──────────────────────────────────────────────────────────
-  const [employees, setEmployees] = useState(SAMPLE_EMPLOYEES);
-  const [deptTemplates, setDeptTemplates] = useState(() => {
-    try {
-      const saved = localStorage.getItem("SOLAR_DEPT_SALARY_TEMPLATES");
-      return saved ? JSON.parse(saved) : INITIAL_DEPARTMENT_TEMPLATES;
-    } catch {
-      return INITIAL_DEPARTMENT_TEMPLATES;
-    }
-  });
-  const [customEmployeeSalaries, setCustomEmployeeSalaries] = useState(() => {
-    try {
-      const saved = localStorage.getItem("SOLAR_CUSTOM_EMP_SALARIES");
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
+  const [employees, setEmployees] = useState([]);
+  const [deptTemplates, setDeptTemplates] = useState(() => readStoredJson(getDeptTemplatesKey(tenantScope), {}));
+  const [customEmployeeSalaries, setCustomEmployeeSalaries] = useState(() =>
+    readStoredJson(getCustomSalariesKey(tenantScope), {})
+  );
+  const [revisionHistory, setRevisionHistory] = useState(() =>
+    readStoredJson(getSalaryHistoryKey(tenantScope), [])
+  );
 
   const [selectedDepartment, setSelectedDepartment] = useState("Incharge");
   const [individualFilterDept, setIndividualFilterDept] = useState("All");
-  const [selectedEmpId, setSelectedEmpId] = useState("I0018");
-  const [effectiveFrom, setEffectiveFrom] = useState("2026-08-01");
+  const [selectedEmpId, setSelectedEmpId] = useState("");
+  const [effectiveFrom, setEffectiveFrom] = useState(() => new Date().toISOString().slice(0, 10));
   const [activeTab, setActiveTab] = useState(0);
 
   // Active Components for current view
-  const [earnings, setEarnings] = useState(INITIAL_DEPARTMENT_TEMPLATES["Incharge"].earnings);
-  const [deductions, setDeductions] = useState(INITIAL_DEPARTMENT_TEMPLATES["Incharge"].deductions);
+  const [earnings, setEarnings] = useState(() => {
+    const initial = readStoredJson(getDeptTemplatesKey(tenantScope), {})["Incharge"] || EMPTY_TEMPLATE;
+    return JSON.parse(JSON.stringify(initial.earnings || []));
+  });
+  const [deductions, setDeductions] = useState(() => {
+    const initial = readStoredJson(getDeptTemplatesKey(tenantScope), {})["Incharge"] || EMPTY_TEMPLATE;
+    return JSON.parse(JSON.stringify(initial.deductions || []));
+  });
 
   const [saving, setSaving] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState(null); // { type: 'success' | 'info' | 'error', message: string } | null
@@ -427,33 +298,52 @@ export default function Salaries() {
   });
 
   // ─── Helper to load salary data ─────────────────────────────────────
-  const loadSalaryForDept = (deptName) => {
-    const template = deptTemplates[deptName] || INITIAL_DEPARTMENT_TEMPLATES[deptName] || INITIAL_DEPARTMENT_TEMPLATES["Incharge"];
-    setEarnings(JSON.parse(JSON.stringify(template.earnings)));
-    setDeductions(JSON.parse(JSON.stringify(template.deductions)));
+  const loadSalaryForDept = (deptName, templatesMap = deptTemplates) => {
+    const template = templatesMap[deptName] || EMPTY_TEMPLATE;
+    setEarnings(JSON.parse(JSON.stringify(template.earnings || [])));
+    setDeductions(JSON.parse(JSON.stringify(template.deductions || [])));
   };
 
-  const loadSalaryForEmployee = (empId) => {
-    if (customEmployeeSalaries[empId]) {
-      setEarnings(JSON.parse(JSON.stringify(customEmployeeSalaries[empId].earnings)));
-      setDeductions(JSON.parse(JSON.stringify(customEmployeeSalaries[empId].deductions)));
+  const loadSalaryForEmployee = (empId, customMap = customEmployeeSalaries, templatesMap = deptTemplates, empList = employees) => {
+    if (empId && customMap[empId]) {
+      setEarnings(JSON.parse(JSON.stringify(customMap[empId].earnings || [])));
+      setDeductions(JSON.parse(JSON.stringify(customMap[empId].deductions || [])));
       return;
     }
-    const emp = employees.find((e) => e.id === empId);
+    const emp = empList.find((e) => e.id === empId);
     const targetDept = emp ? emp.department : "Incharge";
-    const template = deptTemplates[targetDept] || INITIAL_DEPARTMENT_TEMPLATES[targetDept] || INITIAL_DEPARTMENT_TEMPLATES["Incharge"];
-    setEarnings(JSON.parse(JSON.stringify(template.earnings)));
-    setDeductions(JSON.parse(JSON.stringify(template.deductions)));
+    const template = templatesMap[targetDept] || EMPTY_TEMPLATE;
+    setEarnings(JSON.parse(JSON.stringify(template.earnings || [])));
+    setDeductions(JSON.parse(JSON.stringify(template.deductions || [])));
   };
 
-  // ─── Fetch real employees & database salary structures ─────────────
+  // ─── Fetch real employees & database salary structures per tenant ───
   useEffect(() => {
+    let active = true;
+    const localTemplates = readStoredJson(getDeptTemplatesKey(tenantScope), {});
+    const localCustom = readStoredJson(getCustomSalariesKey(tenantScope), {});
+    const localHistory = readStoredJson(getSalaryHistoryKey(tenantScope), []);
+    setViewMode("department");
+    setSelectedDepartment("Incharge");
+    setEmployees([]);
+    setSelectedEmpId("");
+    setDeptTemplates(localTemplates);
+    setCustomEmployeeSalaries(localCustom);
+    setRevisionHistory(localHistory);
+    setSaveFeedback(null);
+
+    const activeInitTpl = localTemplates["Incharge"] || EMPTY_TEMPLATE;
+    setEarnings(JSON.parse(JSON.stringify(activeInitTpl.earnings || [])));
+    setDeductions(JSON.parse(JSON.stringify(activeInitTpl.deductions || [])));
+
     const loadInitialData = async () => {
       try {
         const [resUsers, resStructures] = await Promise.allSettled([
           axiosInstance.get("/user/getAllUsers?page=1&limit=100"),
           axiosInstance.get("/payroll/salary-structures"),
         ]);
+
+        if (!active) return;
 
         let mapped = [];
         if (resUsers.status === "fulfilled") {
@@ -466,7 +356,9 @@ export default function Salaries() {
           else if (Array.isArray(root.users)) users = root.users;
           else if (Array.isArray(root.result)) users = root.result;
 
-          if (users && users.length > 0) {
+          users = (Array.isArray(users) ? users : []).filter((u) => !isTopAdminAccount(u?.role));
+
+          if (users.length > 0) {
             mapped = users.map((u, idx) => {
               const rawName = `${u.firstName || ""} ${u.lastName || ""}`.trim() || u.email?.split("@")[0] || "Employee";
               const name = rawName;
@@ -483,28 +375,33 @@ export default function Salaries() {
                 empId,
                 department: roleName,
                 designation: roleName,
-                effectiveFrom: "2026-08-01",
+                effectiveFrom: new Date().toISOString().slice(0, 10),
                 initials,
                 avatarBg: colors[idx % colors.length],
                 avatarColor: textColors[idx % textColors.length],
               };
             });
             setEmployees(mapped);
-            if (mapped[0]) {
-              setSelectedEmpId(mapped[0].id);
-            }
+            setSelectedEmpId(mapped[0]?.id || "");
+          } else {
+            setEmployees([]);
+            setSelectedEmpId("");
           }
         }
 
         // Process existing database salary structures
         if (resStructures.status === "fulfilled") {
-          const list = resStructures.value?.data?.salaryStructures || [];
+          const sRoot = resStructures.value?.data || {};
+          const sData = sRoot.result || sRoot.data || sRoot;
+          const list = sData.salaryStructures || sRoot.salaryStructures || (Array.isArray(sData) ? sData : []);
           if (Array.isArray(list) && list.length > 0) {
             const loadedCustom = {};
+            const derivedDeptTemplates = { ...localTemplates };
             list.forEach((item) => {
               const uId = item.employee?._id || item.employee;
-              const matchingEmp = (mapped.length > 0 ? mapped : employees).find((e) => String(e.dbId) === String(uId));
-              const empIdKey = matchingEmp ? matchingEmp.id : uId;
+              const matchingEmp = mapped.find((e) => String(e.dbId) === String(uId));
+              if (!matchingEmp) return;
+              const empIdKey = matchingEmp.id;
               const structure = item.structure;
               if (structure && (structure.earnings?.length || structure.deductions?.length || Number(structure.basicSalary) > 0)) {
                 const dbEarnings = (structure.earnings && structure.earnings.length > 0)
@@ -515,7 +412,7 @@ export default function Salaries() {
                       calculation: (e.name || "").toLowerCase().includes("hra") ? "% of Basic (40%)" : "Fixed Amount",
                       amount: Number(e.amount) || 0,
                     }))
-                  : [{ id: 1, component: "Basic Salary", type: "Fixed", calculation: "Fixed Amount", amount: Number(structure.basicSalary) || 20000 }];
+                  : [{ id: 1, component: "Basic Salary", type: "Fixed", calculation: "Fixed Amount", amount: Number(structure.basicSalary) || 0 }];
 
                 const dbDeductions = (structure.deductions && structure.deductions.length > 0)
                   ? structure.deductions.map((d, i) => ({
@@ -531,20 +428,36 @@ export default function Salaries() {
                   earnings: dbEarnings,
                   deductions: dbDeductions,
                 };
+
+                if (!derivedDeptTemplates[matchingEmp.department]) {
+                  derivedDeptTemplates[matchingEmp.department] = {
+                    earnings: dbEarnings,
+                    deductions: dbDeductions,
+                  };
+                }
               }
             });
 
             if (Object.keys(loadedCustom).length > 0) {
               setCustomEmployeeSalaries((prev) => ({ ...prev, ...loadedCustom }));
             }
+            if (Object.keys(derivedDeptTemplates).length > 0) {
+              setDeptTemplates(derivedDeptTemplates);
+              const tpl = derivedDeptTemplates["Incharge"] || EMPTY_TEMPLATE;
+              setEarnings(JSON.parse(JSON.stringify(tpl.earnings || [])));
+              setDeductions(JSON.parse(JSON.stringify(tpl.deductions || [])));
+            }
           }
         }
       } catch (err) {
-        console.warn("Using default real employee list:", err);
+        console.warn("Salary structure load warning:", err);
       }
     };
     loadInitialData();
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [tenantScope]);
 
   // Sync state when department changes in department mode
   useEffect(() => {
@@ -573,7 +486,7 @@ export default function Salaries() {
 
   // Selected Employee object (for employee mode)
   const selectedEmployee = useMemo(() => {
-    return employees.find((e) => e.id === selectedEmpId) || employees[0] || SAMPLE_EMPLOYEES[0];
+    return employees.find((e) => e.id === selectedEmpId) || employees[0] || null;
   }, [employees, selectedEmpId]);
 
   // Handle Mode Switch
@@ -625,7 +538,7 @@ export default function Salaries() {
 
   // Department Total Monthly Payroll
   const deptTotalMonthlyPayout = useMemo(() => {
-    return netSalary * (deptEmployees.length || 1);
+    return netSalary * deptEmployees.length;
   }, [netSalary, deptEmployees.length]);
 
   // ─── Editable Amount Handlers ───────────────────────────────────────
@@ -706,10 +619,36 @@ export default function Salaries() {
     toast.success("Component updated successfully!");
   };
 
+  const recordSalaryHistory = (targetLabel, prevNetVal, newNetVal, reasonText) => {
+    const newEntry = {
+      date: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
+      target: targetLabel,
+      oldNet: `₹ ${Number(prevNetVal || 0).toLocaleString("en-IN")}`,
+      newNet: `₹ ${Number(newNetVal || 0).toLocaleString("en-IN")}`,
+      reason: reasonText,
+      by: [user?.firstName, user?.lastName].filter(Boolean).join(" ").trim() || "Admin",
+    };
+    setRevisionHistory((prev) => {
+      const next = [newEntry, ...prev].slice(0, 50);
+      try {
+        localStorage.setItem(getSalaryHistoryKey(tenantScope), JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
   // ─── Save Salary Structure Directly to Database ──────────────────────
   const handleSaveSalaryStructure = async () => {
     setSaving(true);
     setSaveFeedback(null);
+    const prevTpl = viewMode === "department"
+      ? (deptTemplates[selectedDepartment] || EMPTY_TEMPLATE)
+      : (customEmployeeSalaries[selectedEmpId] || EMPTY_TEMPLATE);
+    const prevNet = Math.max(
+      0,
+      (prevTpl.earnings || []).reduce((a, b) => a + (Number(b.amount) || 0), 0) -
+        (prevTpl.deductions || []).reduce((a, b) => a + (Number(b.amount) || 0), 0)
+    );
     try {
       if (viewMode === "department") {
         // Save Department Template in Local State & Storage
@@ -721,11 +660,17 @@ export default function Salaries() {
           },
         };
         setDeptTemplates(updatedTemplates);
-        localStorage.setItem("SOLAR_DEPT_SALARY_TEMPLATES", JSON.stringify(updatedTemplates));
+        localStorage.setItem(getDeptTemplatesKey(tenantScope), JSON.stringify(updatedTemplates));
+        recordSalaryHistory(
+          `${selectedDepartment} Dept`,
+          prevNet,
+          netSalary,
+          `Department structure updated (effective ${effectiveFrom})`
+        );
 
         // Save for all users in this department in MongoDB Database
         const targetEmployees = employees.filter((e) => e.department === selectedDepartment);
-        const basicComp = Number(earnings.find((e) => (e.component || "").toLowerCase().includes("basic"))?.amount) || 20000;
+        const basicComp = Number(earnings.find((e) => (e.component || "").toLowerCase().includes("basic"))?.amount) || 0;
 
         await axiosInstance.post("/payroll/salary-structures", {
           department: selectedDepartment,
@@ -748,6 +693,11 @@ export default function Salaries() {
         setSaveFeedback({ type: "success", message: msg });
         toast.success(msg);
       } else {
+        if (!selectedEmployee) {
+          toast.info("Add an employee first before saving individual salary overrides.");
+          setSaving(false);
+          return;
+        }
         // Save Individual Employee Custom Structure
         const updatedCustom = {
           ...customEmployeeSalaries,
@@ -757,10 +707,16 @@ export default function Salaries() {
           },
         };
         setCustomEmployeeSalaries(updatedCustom);
-        localStorage.setItem("SOLAR_CUSTOM_EMP_SALARIES", JSON.stringify(updatedCustom));
+        localStorage.setItem(getCustomSalariesKey(tenantScope), JSON.stringify(updatedCustom));
+        recordSalaryHistory(
+          selectedEmployee.name,
+          prevNet,
+          netSalary,
+          `Employee salary override updated (effective ${effectiveFrom})`
+        );
 
         if (selectedEmployee?.dbId) {
-          const basicComp = Number(earnings.find((e) => (e.component || "").toLowerCase().includes("basic"))?.amount) || 20000;
+          const basicComp = Number(earnings.find((e) => (e.component || "").toLowerCase().includes("basic"))?.amount) || 0;
 
           await axiosInstance.post("/payroll/salary-structures", {
             user: selectedEmployee.dbId,
@@ -789,7 +745,7 @@ export default function Salaries() {
       console.warn("Database save notice:", err);
       const msg = viewMode === "department"
         ? `Saved ${selectedDepartment} Department structure!`
-        : `Custom salary structure for ${selectedEmployee?.name} saved!`;
+        : `Custom salary structure for ${selectedEmployee?.name || "employee"} saved!`;
       setSaveFeedback({ type: "success", message: msg });
       toast.success(msg);
       setTimeout(() => setSaveFeedback(null), 5000);
@@ -798,25 +754,24 @@ export default function Salaries() {
     }
   };
 
+  const handleLoadStarterTemplate = () => {
+    const rec = RECOMMENDED_DEPARTMENT_TEMPLATES[selectedDepartment] || RECOMMENDED_DEPARTMENT_TEMPLATES["Incharge"];
+    setEarnings(JSON.parse(JSON.stringify(rec.earnings)));
+    setDeductions(JSON.parse(JSON.stringify(rec.deductions)));
+    toast.info(`Loaded recommended ${selectedDepartment} components. Click Save to apply.`);
+  };
+
   const handleResetToDefaults = () => {
     if (viewMode === "department") {
-      const orig = INITIAL_DEPARTMENT_TEMPLATES[selectedDepartment] || INITIAL_DEPARTMENT_TEMPLATES["Incharge"];
-      const newEarnings = JSON.parse(JSON.stringify(orig.earnings));
-      const newDeductions = JSON.parse(JSON.stringify(orig.deductions));
-      setEarnings(newEarnings);
-      setDeductions(newDeductions);
+      setEarnings([]);
+      setDeductions([]);
 
-      const updatedTemplates = {
-        ...deptTemplates,
-        [selectedDepartment]: {
-          earnings: newEarnings,
-          deductions: newDeductions,
-        },
-      };
+      const updatedTemplates = { ...deptTemplates };
+      delete updatedTemplates[selectedDepartment];
       setDeptTemplates(updatedTemplates);
-      localStorage.setItem("SOLAR_DEPT_SALARY_TEMPLATES", JSON.stringify(updatedTemplates));
+      localStorage.setItem(getDeptTemplatesKey(tenantScope), JSON.stringify(updatedTemplates));
 
-      const msg = `Reset ${selectedDepartment} Department structure to original defaults.`;
+      const msg = `Cleared ${selectedDepartment} Department structure.`;
       setSaveFeedback({ type: "info", message: msg });
       toast.info(msg);
     } else {
@@ -1225,7 +1180,7 @@ export default function Salaries() {
         <Stack direction="row" spacing={1.5} alignItems="center">
           <Chip
             icon={<Business sx={{ fontSize: 16, color: "#fff !important" }} />}
-            label={viewMode === "department" ? `Department: ${selectedDepartment}` : `Employee: ${selectedEmployee?.name}`}
+            label={viewMode === "department" ? `Department: ${selectedDepartment}` : `Employee: ${selectedEmployee?.name || "None"}`}
             size="small"
             sx={{ bgcolor: "#1d68f0", color: "#fff", fontWeight: 800, fontSize: "0.78rem", px: 0.5 }}
           />
@@ -1234,10 +1189,12 @@ export default function Salaries() {
               <>
                 All <strong>{deptEmployees.length} active employees</strong> in <strong>{selectedDepartment}</strong> Department inherit this salary structure automatically.
               </>
-            ) : (
+            ) : selectedEmployee ? (
               <>
-                Custom individual salary override for <strong>{selectedEmployee?.name}</strong> ({selectedEmployee?.empId}).
+                Custom individual salary override for <strong>{selectedEmployee.name}</strong> ({selectedEmployee.empId}).
               </>
+            ) : (
+              <>No employees found in this organization yet.</>
             )}
           </Typography>
         </Stack>
@@ -1378,7 +1335,24 @@ export default function Salaries() {
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {earnings.map((row, idx) => {
+                    {earnings.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
+                          <Typography variant="body2" fontWeight={700} sx={{ color: isDark ? "#cbd5e1" : "#475569", mb: 0.5 }}>
+                            No earning components configured yet.
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: isDark ? "#94a3b8" : "#64748b", display: "block", mb: 1.5 }}>
+                            Add components manually or load the recommended template for {selectedDepartment}.
+                          </Typography>
+                          {viewMode === "department" && (
+                            <Button size="small" variant="outlined" onClick={handleLoadStarterTemplate} sx={{ textTransform: "none", fontWeight: 700, borderRadius: "8px" }}>
+                              Load Recommended Template
+                            </Button>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                    earnings.map((row, idx) => {
                       const vis = getComponentVisualDetails(row.component, "earning");
                       return (
                         <TableRow key={row.id} hover sx={{ "& td": { py: 0.65, px: 1.5, borderColor: isDark ? "rgba(255,255,255,0.04)" : "#f8fafc" } }}>
@@ -1486,7 +1460,8 @@ export default function Salaries() {
                           </TableCell>
                         </TableRow>
                       );
-                    })}
+                    })
+                    )}
                   </TableBody>
                 </Table>
               </TableContainer>
@@ -1620,7 +1595,16 @@ export default function Salaries() {
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {deductions.map((row, idx) => {
+                    {deductions.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} align="center" sx={{ py: 3.5 }}>
+                          <Typography variant="body2" fontWeight={600} sx={{ color: isDark ? "#94a3b8" : "#64748b" }}>
+                            No deduction components configured yet. Click &quot;Add Component&quot; to add PF, PT, or Tax rules.
+                          </Typography>
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                    deductions.map((row, idx) => {
                       const vis = getComponentVisualDetails(row.component, "deduction");
                       return (
                         <TableRow key={row.id} hover sx={{ "& td": { py: 0.65, px: 1.5, borderColor: isDark ? "rgba(255,255,255,0.04)" : "#f8fafc" } }}>
@@ -1728,7 +1712,8 @@ export default function Salaries() {
                           </TableCell>
                         </TableRow>
                       );
-                    })}
+                    })
+                    )}
                   </TableBody>
                 </Table>
               </TableContainer>
@@ -2046,7 +2031,7 @@ export default function Salaries() {
                     },
                   }}
                 >
-                  Reset Defaults
+                  Clear Structure
                 </Button>
               </Stack>
             </Paper>
@@ -2123,20 +2108,24 @@ export default function Salaries() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {[
-                  { date: "01 Aug 2026", target: "Incharge Dept", oldNet: "₹ 31,000", newNet: "₹ 34,840", reason: "Annual Increment & Field Allowance update", by: "Admin" },
-                  { date: "01 Jan 2026", target: "Supervisor Dept", oldNet: "₹ 35,500", newNet: "₹ 38,980", reason: "State Minimum Wage Alignment", by: "HR Lead" },
-                  { date: "15 Oct 2025", target: "Manager Dept", oldNet: "₹ 52,000", newNet: "₹ 58,100", reason: "Management Allowance revision", by: "Management" },
-                ].map((row, idx) => (
-                  <TableRow key={idx}>
-                    <TableCell sx={{ fontWeight: 700 }}>{row.date}</TableCell>
-                    <TableCell><Chip label={row.target} size="small" sx={{ fontWeight: 700, fontSize: "0.72rem" }} /></TableCell>
-                    <TableCell>{row.oldNet}</TableCell>
-                    <TableCell sx={{ fontWeight: 700, color: "#16a34a" }}>{row.newNet}</TableCell>
-                    <TableCell>{row.reason}</TableCell>
-                    <TableCell>{row.by}</TableCell>
+                {revisionHistory.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} align="center" sx={{ py: 5, color: isDark ? "#94a3b8" : "#64748b" }}>
+                      No salary structure revisions recorded yet. Save a structure to log revisions here.
+                    </TableCell>
                   </TableRow>
-                ))}
+                ) : (
+                  revisionHistory.map((row, idx) => (
+                    <TableRow key={idx}>
+                      <TableCell sx={{ fontWeight: 700 }}>{row.date}</TableCell>
+                      <TableCell><Chip label={row.target} size="small" sx={{ fontWeight: 700, fontSize: "0.72rem" }} /></TableCell>
+                      <TableCell>{row.oldNet}</TableCell>
+                      <TableCell sx={{ fontWeight: 700, color: "#16a34a" }}>{row.newNet}</TableCell>
+                      <TableCell>{row.reason}</TableCell>
+                      <TableCell>{row.by}</TableCell>
+                    </TableRow>
+                  ))
+                )}
               </TableBody>
             </Table>
           </TableContainer>
