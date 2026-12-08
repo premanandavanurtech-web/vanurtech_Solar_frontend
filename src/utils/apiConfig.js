@@ -1,6 +1,6 @@
 const normalizeOrigin = (value) => (value || "").trim().replace(/\/+$/, "");
 
-const DEPLOY_API_ORIGIN = "https://vanurtech-solar-backend-n5q8.onrender.com";
+const DEPLOY_API_ORIGIN = "https://vanurtech-solar-backend-1.onrender.com";
 
 const resolveApiOrigin = () => {
   if (typeof window !== "undefined") {

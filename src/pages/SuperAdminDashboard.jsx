@@ -36,6 +36,7 @@ import {
   Tab,
   InputBase,
   ButtonBase,
+  Alert,
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import {
@@ -120,6 +121,7 @@ export default function SuperAdminDashboard() {
   });
   const [companies, setCompanies] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [openingWebsiteId, setOpeningWebsiteId] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTab, setSelectedTab] = useState("all");
@@ -252,22 +254,33 @@ export default function SuperAdminDashboard() {
     if (!isSuperAdmin) return;
     try {
       setLoading(true);
+      setLoadError("");
       const [statsRes, companiesRes] = await Promise.allSettled([
-        axiosInstance.get("/super-admin/stats"),
-        axiosInstance.get("/super-admin/companies"),
+        axiosInstance.get("/super-admin/stats", { timeout: 45000 }),
+        axiosInstance.get("/super-admin/companies", { timeout: 45000 }),
       ]);
 
       if (statsRes.status === "fulfilled") {
-        setStats(statsRes.value.data?.result || statsRes.value.data?.data || stats);
+        setStats((prev) => statsRes.value.data?.result || statsRes.value.data?.data || prev);
       }
 
       if (companiesRes.status === "fulfilled") {
         const root = companiesRes.value.data?.result || companiesRes.value.data?.data || {};
         setCompanies(root.companies || (Array.isArray(root) ? root : []));
+      } else {
+        const err = companiesRes.reason;
+        const msg =
+          err?.response?.data?.message ||
+          err?.message ||
+          "Failed to load organizations from backend.";
+        setLoadError(msg);
+        toast.error(msg);
       }
     } catch (err) {
       console.error("Failed to load Super Admin data:", err);
-      toast.error("Failed to load platform data");
+      const msg = err?.response?.data?.message || err?.message || "Failed to load platform data";
+      setLoadError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -3395,6 +3408,19 @@ export default function SuperAdminDashboard() {
       </Box>
 
       {/* ─── Main Content ────────────────────────────────────────────────────── */}
+      {loadError && !loading && (
+        <Alert
+          severity="error"
+          sx={{ mb: 3, borderRadius: "14px" }}
+          action={
+            <Button color="inherit" size="small" onClick={fetchData} sx={{ fontWeight: 700 }}>
+              Retry
+            </Button>
+          }
+        >
+          Unable to load Super Admin data from backend: {loadError}
+        </Alert>
+      )}
       {loading ? (
         <SolarLoader variant="orgs" />
       ) : filteredCompanies.length === 0 ? (
